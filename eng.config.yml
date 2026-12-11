@@ -12,14 +12,15 @@ decisions:
   # Stack
   language:
     choice: outside-catalogue
-    using: "Zero-dependency Python 3 (stdlib only, tested on Python 3.12) + thin JS OpenCode plugin shims"
-    reason: "Runs on any machine with system Python 3 and zero third-party packages, keeping hook startup fast and supply-chain surface minimal."
+    using: "Zero-dependency Python 3.12+ (stdlib only, tested on Linux) + thin JS OpenCode plugin shims"
+    reason: "Runs on Python 3.12+ with zero third-party packages, keeping hook startup fast and supply-chain surface minimal."
   web_ui:
     choice: not-applicable
     reason: "Local agent hook guard and CLI; no web interface."
   data:
-    choice: not-applicable
-    reason: "Stateless command/hook evaluator with local policy files and release manifests; no application database."
+    choice: outside-catalogue
+    using: "Stateless allow/deny evaluation + optional local SQLite deletion observations (engine/deletion_observation.py)"
+    reason: "Allow/deny decisions are stateless; optional sanitized deletion observations can persist in local SQLite (README.md)."
   system_of_record:
     choice: not-applicable
     reason: "Policy rules and harness adapters live in versioned source files (policy/, contracts/, engine/, adapters/); no mutable business datastore."
@@ -51,10 +52,11 @@ decisions:
     reason: "Static policy files and local CLI flags replace a server config schema."
   hosting:
     choice: not-applicable
-    reason: "Distributed as a local installable release tarball via GitHub Releases; no hosted server."
+    reason: "Distributed as a local installable release ZIP archive with SHA-256 checksum via GitHub Releases; no hosted server."
   database:
-    choice: not-applicable
-    reason: "No database."
+    choice: outside-catalogue
+    using: "Optional local SQLite (Python stdlib sqlite3) for sanitized deletion observations"
+    reason: "No hosted database; local sqlite3 is used only for optional sanitized deletion observations (engine/deletion_observation.py)."
   edge:
     choice: not-applicable
     reason: "No edge workers or serverless functions."
@@ -105,8 +107,9 @@ decisions:
     choice: short-agents-md
     reason: "Compact AGENTS.md (under 55 lines, symlinked by CLAUDE.md) covering layout, exact commands, and safety rules."
   human_review:
-    choice: human-review-lightest
-    reason: "Automated unit tests and packaged-install checks carry routine verification; human review focuses on policy boundary changes and releases."
+    choice: outside-catalogue
+    using: "PR review + tests.yml CI before merge (PUBLISHING.md)"
+    reason: "PUBLISHING.md requires PR review and green tests.yml checks before merge without a formal lightweight-review rubric."
   check:
     choice: not-applicable
     reason: "Uses `python3 -m unittest discover -s tests/unit` and `python3 scripts/publish.py --check` rather than JS/TS check runners."
@@ -117,8 +120,9 @@ decisions:
 
   # Delivery
   ci_gate:
-    choices: [github-gate]
-    reason: ".github/workflows/tests.yml runs unit tests and packaged-install verification on every pull_request and push to main with SHA-pinned Actions."
+    choice: outside-catalogue
+    using: "Advisory GitHub Actions CI (.github/workflows/tests.yml) on pull_request and push to main"
+    reason: "tests.yml runs unit tests and packaged-install verification with SHA-pinned Actions, but main currently has no GitHub branch-protection rules enforcing it as a required merge gate."
   ci_runners:
     choice: github-hosted
     reason: "Runs tests.yml and publish.yml on GitHub-hosted `ubuntu-latest` runners."
@@ -139,8 +143,9 @@ decisions:
     using: "Manual VERSION + RELEASE.md + workflow_dispatch (.github/workflows/publish.yml -> scripts/publish.py --publish)"
     reason: "Explicit manual dispatch on main runs verify (contents: read) before publish (contents: write) to build, verify, and publish the exact GitHub Release from VERSION."
   review_triage:
-    choice: review-triage
-    reason: "PR review findings are triaged and fixed before merge."
+    choice: outside-catalogue
+    using: "Standard PR review before merge (PUBLISHING.md)"
+    reason: "PUBLISHING.md calls for review and CI before merge without adopting the catalogue's specific review-triage protocol."
   delivery_roles:
     choice: outside-catalogue
     using: "Feature-branch PRs + tests.yml CI + explicit manual workflow_dispatch release on main (PUBLISHING.md)"
@@ -154,4 +159,4 @@ decisions:
     reason: "Installed releases stay isolated so users can roll back, and publishing requires explicit workflow_dispatch on main."
   upstream_brain:
     choice: the-core
-    reason: "Decisions and release work are tracked in The Core alongside RELEASE.md and PUBLISHING.md."
+    reason: "Safe YOLO design notes live in The Core alongside repo-local RELEASE.md and PUBLISHING.md."
