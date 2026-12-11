@@ -1,0 +1,162 @@
+# eng.config.yml: engineering standard decisions for safe-yolo.
+# Audited by always-latest machine `eng` (`eng scan`), never a repo dependency.
+
+project:
+  name: safe-yolo
+  default_branch: main
+  commands:
+    test: python3 -m unittest discover -s tests/unit
+    check: python3 scripts/publish.py --check
+
+decisions:
+  # Stack
+  language:
+    choice: outside-catalogue
+    using: "Zero-dependency Python 3.12+ (stdlib only, tested on Linux) + thin JS OpenCode plugin shims"
+    reason: "Runs on Python 3.12+ with zero third-party packages, keeping hook startup fast and supply-chain surface minimal."
+  web_ui:
+    choice: not-applicable
+    reason: "Local agent hook guard and CLI; no web interface."
+  data:
+    choice: outside-catalogue
+    using: "Stateless allow/deny evaluation + optional local SQLite deletion observations (engine/deletion_observation.py)"
+    reason: "Allow/deny decisions are stateless; optional sanitized deletion observations can persist in local SQLite (README.md)."
+  system_of_record:
+    choice: not-applicable
+    reason: "Policy rules and harness adapters live in versioned source files (policy/, contracts/, engine/, adapters/); no mutable business datastore."
+  backend:
+    choice: not-applicable
+    reason: "Local CLI and pre-tool hook engine; no hosted backend service."
+  business_logic:
+    choice: versioned-domain-code
+    reason: "Consequence-policy kernel (engine/) and harness adapters (adapters/) live in versioned, unit-tested source code."
+  native_terminal:
+    choice: outside-catalogue
+    using: "Python 3 CLI (`safe-yolo`) + native agent harness hooks (Codex, Claude Code, Cursor, OpenCode, Antigravity)"
+    reason: "Lightweight local CLI and hook binary with zero external runtime dependencies rather than Electron, Expo, or OpenTUI."
+  auth:
+    choice: not-applicable
+    reason: "Local CLI with no user accounts or sign-in; release publishing uses GitHub Actions GITHUB_TOKEN."
+  billing:
+    choice: not-applicable
+    reason: "No billing, subscriptions, or entitlements."
+  package_manager:
+    choice: not-applicable
+    reason: "Zero-dependency Python standard library project with no package manifest or third-party dependencies."
+  install_shape:
+    choice: one-standard-machine-tool
+    reason: "eng runs as an always-latest machine tool outside the repo and never couples tests or releases."
+  app_config:
+    choice: outside-catalogue
+    using: "Repo policy/contract files (policy/, contracts/, VERSION) + per-user local customizations"
+    reason: "Static policy files and local CLI flags replace a server config schema."
+  hosting:
+    choice: not-applicable
+    reason: "Distributed as a local installable release ZIP archive with SHA-256 checksum via GitHub Releases; no hosted server."
+  database:
+    choice: outside-catalogue
+    using: "Optional local SQLite (Python stdlib sqlite3) for sanitized deletion observations"
+    reason: "No hosted database; local sqlite3 is used only for optional sanitized deletion observations (engine/deletion_observation.py)."
+  edge:
+    choice: not-applicable
+    reason: "No edge workers or serverless functions."
+  object_storage:
+    choice: not-applicable
+    reason: "Release archives are published as GitHub Release assets; no object storage bucket."
+  queues:
+    choice: not-applicable
+    reason: "Synchronous local hook evaluation; no background queues."
+  crons:
+    choice: not-applicable
+    reason: "No scheduled jobs."
+  email:
+    choice: not-applicable
+    reason: "No email delivery."
+  research_tools:
+    choice: not-applicable
+    reason: "No web-search or browser-research runtime embedded in safe-yolo."
+
+  # Verification
+  boundaries:
+    choice: outside-catalogue
+    using: "Single-kernel layout: engine/ (policy kernel), adapters/ (harness glue), scripts/ (packaging/install/doctor), policy/, contracts/, tests/"
+    reason: "Separates the immutable consequence-policy kernel from per-harness adapters and packaging scripts."
+  data_shape:
+    choice: not-applicable
+    reason: "Python stdlib dataclasses/dicts and JSON hook payloads (contracts/, adapters/hook_payload.py); no Effect Schema."
+  errors:
+    choice: not-applicable
+    reason: "Deterministic allow/deny hook verdicts and explicit CLI exit codes; no Effect error channel."
+  state_machines:
+    choice: not-applicable
+    reason: "Stateless per-command evaluation and release install/doctor scripts; no durable workflow engine."
+  codebase:
+    choice: outside-catalogue
+    using: "Python unittest suite (tests/unit) + packaged install verification (scripts/publish.py --check)"
+    reason: "Every PR and push runs unit tests and full packaged-install verification in .github/workflows/tests.yml."
+  static_analysis:
+    choice: not-applicable
+    reason: "Zero-dependency Python 3 codebase validated by unittest and scripts/publish.py --check; no JS/TS static analysis toolchain."
+  verification:
+    choice: not-applicable
+    reason: "Runs `python3 -m unittest discover -s tests/unit` and `python3 scripts/publish.py --check` in CI; no JS Vitest or browser E2E suite."
+  agent_workflow:
+    choice: pstack-verification-loop
+    reason: "PStack 6/6 core skills are installed on the machine, paired with repo verification skill .agents/skills/verify-safe-yolo/SKILL.md (symlinked in .claude/skills/verify-safe-yolo)."
+  prose:
+    choice: short-agents-md
+    reason: "Compact AGENTS.md (under 55 lines, symlinked by CLAUDE.md) covering layout, exact commands, and safety rules."
+  human_review:
+    choice: outside-catalogue
+    using: "PR review + tests.yml CI before merge (PUBLISHING.md)"
+    reason: "PUBLISHING.md requires PR review and green tests.yml checks before merge without a formal lightweight-review rubric."
+  check:
+    choice: not-applicable
+    reason: "Uses `python3 -m unittest discover -s tests/unit` and `python3 scripts/publish.py --check` rather than JS/TS check runners."
+  security:
+    choice: outside-catalogue
+    using: "Zero third-party dependencies + SHA-pinned GitHub Actions + split verify/publish workflow permissions"
+    reason: "Zero external runtime packages eliminates npm/PyPI supply-chain exposure; workflows SHA-pin Actions and isolate contents: write to the publish job on main."
+
+  # Delivery
+  ci_gate:
+    choice: outside-catalogue
+    using: "Advisory GitHub Actions CI (.github/workflows/tests.yml) on pull_request and push to main"
+    reason: "tests.yml runs unit tests and packaged-install verification with SHA-pinned Actions, but main currently has no GitHub branch-protection rules enforcing it as a required merge gate."
+  ci_runners:
+    choice: github-hosted
+    reason: "Runs tests.yml and publish.yml on GitHub-hosted `ubuntu-latest` runners."
+  environments:
+    choice: not-applicable
+    reason: "Local CLI distributed via GitHub Releases; no preview or staging web environments."
+  observability:
+    choice: not-applicable
+    reason: "Local CLI with `safe-yolo doctor` diagnostics; no remote telemetry or SaaS observability."
+  notifications:
+    choice: not-applicable
+    reason: "No runtime notification or paging integration."
+  product_analytics:
+    choice: not-applicable
+    reason: "No product analytics or telemetry."
+  release_cutting:
+    choice: outside-catalogue
+    using: "Manual VERSION + RELEASE.md + workflow_dispatch (.github/workflows/publish.yml -> scripts/publish.py --publish)"
+    reason: "Explicit manual dispatch on main runs verify (contents: read) before publish (contents: write) to build, verify, and publish the exact GitHub Release from VERSION."
+  review_triage:
+    choice: outside-catalogue
+    using: "Standard PR review before merge (PUBLISHING.md)"
+    reason: "PUBLISHING.md calls for review and CI before merge without adopting the catalogue's specific review-triage protocol."
+  delivery_roles:
+    choice: outside-catalogue
+    using: "Feature-branch PRs + tests.yml CI + explicit manual workflow_dispatch release on main (PUBLISHING.md)"
+    reason: "Lightweight repo workflow separating PR verification from explicit manual release publishing."
+  pre_prod_gates:
+    choice: tier-1
+    reason: "Tier-1 pre-merge CI (`python3 -m unittest discover -s tests/unit` and `python3 scripts/publish.py --check`) plus identical verify job before publish."
+  reversibility:
+    choice: outside-catalogue
+    using: "Separate installed releases with rollback support + explicit manual publish dispatch"
+    reason: "Installed releases stay isolated so users can roll back, and publishing requires explicit workflow_dispatch on main."
+  upstream_brain:
+    choice: the-core
+    reason: "Safe YOLO design notes live in The Core alongside repo-local RELEASE.md and PUBLISHING.md."
