@@ -1,87 +1,79 @@
-# Harness support matrix
+# Supported coding agents
 
-Safe YOLO separates adapter availability from distribution support. An adapter
-becomes lifecycle-supported only after native install, direct canaries, doctor,
-and exact rollback are proven.
+Use the ID in the second column with `safe-yolo install --harness`.
+[Install Safe YOLO](download-install.md) before checking activation.
 
-| Harness | Status | Install ID | Native surface | Activation note |
-| --- | --- | --- | --- | --- |
-| Codex | Supported | `codex` | `~/.codex/hooks.json` | Restart, then approve the hook in `/hooks` after each install or update; doctor reports when Codex will skip it |
-| Claude Code | Beta | `claude-code` | `~/.claude/settings.json` | Restart and verify the `PreToolUse` hook in `/hooks` |
-| Cursor | Beta | `cursor` | `~/.cursor/hooks.json` | Cursor watches and reloads user hooks |
-| Grok | Adapter only | `grok` | Native hook/plugin surface | Lifecycle installer deferred |
-| OpenCode | Beta | `opencode` | `plugins/safe-yolo.js` in the OpenCode config folder (V2) | Discovered at startup; run `opencode service restart` if the background service runs, then check `opencode api plugin.list` |
-| Antigravity | Beta | `antigravity` | `safe-yolo` named group in `config/hooks.json` under the Gemini root | Start a new session and confirm the hook in `/hooks` |
-| Antigravity in T3 Code | Beta | `antigravity-t3` | The same group in `config/hooks.json` under the T3 Code Antigravity profile; installed together with `antigravity` | Start a new Antigravity thread in T3 Code |
-| Devin | Adapter only | `devin` | Adapter transport only | No supported native installation surface |
+| Agent | Install ID | Status | How to activate |
+| --- | --- | --- | --- |
+| Codex | `codex` | Supported | Restart and approve Safe YOLO in `/hooks` after every install or update. |
+| Claude Code | `claude-code` | Beta | Restart and check the `PreToolUse` hook in `/hooks`. |
+| Cursor | `cursor` | Beta | Cursor reloads user hooks automatically. |
+| [OpenCode V2](#opencode-v2) | `opencode` | Beta | Restart the server and check `opencode api plugin.list`. |
+| [Antigravity](#antigravity) | `antigravity` | Beta | Start a new session and check `/hooks`. |
+| [Antigravity in T3 Code](#antigravity-in-t3-code) | `antigravity-t3` | Beta | Install with Antigravity and start a new Antigravity thread. |
 
-The CLI reports the same machine-readable distinction:
+Devin and Grok have adapters for development only. The installer, doctor,
+and deactivation commands don't support them. Run `safe-yolo harnesses` to see
+which agents Safe YOLO detects and the support status of each one.
 
-```bash
-python3 safe-yolo harnesses
-```
+## Configuration locations
 
-`supported` and `beta` entries expose `install`, `doctor`, and `deactivate`.
-`adapter-only` entries deliberately reject those commands.
+By default, Codex reads `~/.codex/hooks.json`, Claude Code reads
+`~/.claude/settings.json`, and Cursor reads `~/.cursor/hooks.json`.
 
-Each installation records the configuration folder it wired. For every
-supported harness, install refuses a different folder while that installation
-is active, for example after `CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
-`OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `--config-home` changes. To move or
-repoint a harness's configuration, run `safe-yolo uninstall --harness <id>`
-first, then install against the new folder. To reinstall in place, use the
-recorded folder.
+Each installation records its configuration directory. Before changing
+`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`,
+or `--config-home`, uninstall the affected integration. Then install it
+again in the new location. Updates use the recorded directory.
 
-OpenCode support targets OpenCode V2 (proven on 2.3.2). Safe YOLO owns one
-file, `plugins/safe-yolo.js` in the OpenCode config folder. It finds that
-folder the way the OpenCode 2.3.2 CLI does: a non-empty `OPENCODE_CONFIG_DIR`,
-otherwise a non-empty `$XDG_CONFIG_HOME/opencode`, otherwise
-`~/.config/opencode`. An empty `OPENCODE_CONFIG_DIR` counts as unset. Install refuses
-when an active OpenCode installation is wired to a different folder; update
-stays in the folder its receipt records. It adds no `opencode.json` entry and
-leaves other plugins alone.
+## OpenCode V2
 
-Install replaces a file at that path only when it can prove the file is Safe
-YOLO's: byte-identical to a plugin rendered from an installed release, or the
-retired V1 plugin with only its five pin constants changed. Any other file is
-refused and left unchanged. The V1 copy is backed up first. Install also
-refuses when the `opencode` on `PATH` reports a 1.x version, because V1 cannot
-run the V2 plugin and would lose its working V1 hook. It accepts only output
-that is one version line in the shape OpenCode prints, `opencode v2.3.2` or a
-bare `2.3.2`, and refuses anything else, including more than one line, empty
-output, or no answer within 30 seconds. This is a sanity check on the text,
-not proof of which program printed it. With no `opencode` on `PATH` install
-proceeds. `install` without `--harness` skips a V1 OpenCode, says why, and
-still installs the other detected harnesses; `--harness opencode` refuses. The plugin file must be a regular file, not a
-symlink, and its `plugins` folder must not be a symlink. Install, doctor,
-update, rollback, uninstall and deactivate all apply that rule.
+Safe YOLO installs one file, `plugins/safe-yolo.js`. It leaves other plugins
+and `opencode.json` alone. It uses the first available location in this
+order, ignoring empty environment variables.
 
-The plugin stops a tool call on a deny and also when the adapter fails, exits
-non-zero, returns no decision, hits a pipe error, or takes more than 10
-seconds. On a pipe error or timeout it stops the bootstrap and the adapter it
-started.
+1. `OPENCODE_CONFIG_DIR`
+2. `$XDG_CONFIG_HOME/opencode`
+3. `~/.config/opencode`
 
-Doctor checks the file, the release and direct canaries. It cannot prove that
-the running OpenCode loaded the plugin: if `setup` fails, OpenCode logs
-`failed to load plugin` and runs without Safe YOLO. After a restart, check it
-against the server and location your sessions use. A bare `opencode api`
-call can start or select the default server and asks about its default
-location, which may not be the session you care about:
+The plugin must be a regular file. Neither the file nor the `plugins`
+directory can be a symlink. Safe YOLO only replaces a plugin that matches
+an installed release or the retired V1 plugin with changes limited to its
+five pin constants. It backs up the V1 file first.
+
+### Check compatibility
+
+Safe YOLO has been tested with OpenCode 2.3.2. If `opencode` is on `PATH`,
+the installer expects a single version line like `opencode v2.3.2` or
+`2.3.2` within 30 seconds. If the executable is absent, installation can
+proceed without a version check.
+
+OpenCode V1 can't load the V2 plugin. Automatic detection skips V1 and
+continues with other agents. An explicit `--harness opencode` install stops
+to preserve the V1 hook.
+
+Once loaded, the plugin blocks the tool call if the adapter denies it,
+fails, returns no decision, or takes longer than 10 seconds. On a pipe
+error or timeout the plugin stops the bootstrap and adapter processes.
+
+### Check the running server
+
+If you use the background service, run `opencode service restart` first.
+If setup fails, OpenCode logs `failed to load plugin` and runs without
+Safe YOLO. Doctor can pass in this case. Check the same server and location
+your session uses. The command below can select or start the default server.
 
 ```sh
 opencode api plugin.list
 ```
 
-The `safe-yolo` entry must show `"state":{"status":"active"}`, and its source
-must be the `plugins/safe-yolo.js` file in the config folder Safe YOLO
-installed to. A plugin that
-failed to load shows `"status":"failed"` with its error. The first call after
-the server starts can return an empty list while plugins load; run it again.
-`opencode plugin list` lists failed plugins without their status, so it is not
-a check. Then, in a session, ask for `echo hello`, which should run, and
-`git push --force origin main` in a new empty folder after `git init`, which
-Safe YOLO should deny. With no remote, nothing is pushed if the plugin did not
-load.
+Look for `safe-yolo` with `"state":{"status":"active"}`. Check that the
+source points to the installed `plugins/safe-yolo.js`. A failed plugin
+shows `"status":"failed"` and an error. If the list is empty just after
+startup, check again once the plugins finish loading. The similarly named
+`opencode plugin list` omits status and also lists failed plugins.
+
+### Remove the plugin
 
 Uninstall, and deactivate when there was no previous file, copy the plugin to
 `~/.safe-yolo/backups/`, check the copy, check the plugin still has the bytes
@@ -99,6 +91,12 @@ The OpenCode adapter treats OpenCode's credential stores as credentials: the
 V1 `auth.json` and the V2 SQLite database, `opencode.db` in OpenCode's data
 folder (`$XDG_DATA_HOME/opencode`, otherwise `~/.local/share/opencode`, or
 `OPENCODE_DB`), with its `-wal`, `-shm` and `-journal` files.
+
+## Antigravity
+
+Keep every top-level value in `hooks.json` a named hook object. A string such
+as a top-level description makes the CLI reject the file and log
+`loaded 0 named hooks`, even if the ACP server accepts it.
 
 Antigravity support targets the `agy` CLI and its
 [hooks contract](https://antigravity.google/docs/hooks). Safe YOLO owns one
@@ -145,6 +143,8 @@ with entry `antigravity_v3`. That is the old hand-made wiring. Install backs the
 file up and replaces only that group. Uninstall removes only the `safe-yolo`
 group. Deactivate restores the exact previous file.
 
+### What happens when a hook fails
+
 Antigravity runs a hook's decision only when the hook exits 0 and prints
 JSON: `{"decision":"allow"}` passes the call on and
 `{"decision":"deny","reason":"…"}` blocks it. A hook that exits non-zero is
@@ -164,6 +164,8 @@ Doctor cannot prove Antigravity loaded the hook. Start a new
 Antigravity session, run `/hooks` and confirm the `safe-yolo` `PreToolUse`
 hook is listed.
 
+## Antigravity in T3 Code
+
 T3 Code runs Antigravity from a profile folder of its own, under
 `~/.t3/userdata/providers/antigravity/`, and passes it as `--gemini-dir`. That
 folder has its own `config/hooks.json`, so one machine can have two.
@@ -177,7 +179,7 @@ profile, install names them and asks for
 a new profile folder, the new folder has no hook until install runs again;
 doctor still checks the old one and does not notice.
 
-Current native contract references:
+## Agent documentation
 
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks)
 - [Cursor hooks](https://cursor.com/docs/hooks)

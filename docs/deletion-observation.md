@@ -1,29 +1,32 @@
-# Local deletion observations
+# What Safe YOLO records about deletion attempts
 
-Safe YOLO can record deletion candidates after computing the existing allow or
-deny decision. Observations never grant permission, weaken a denial, trigger
-cleanup, or feed a model into enforcement. The configured policy still has its
-existing scratch-root exceptions; logging an allowed scratch deletion does not
-change that policy.
+Safe YOLO records some requests to delete files or Git refs. A record tells
+you what the hook saw and whether it allowed the request. It can't tell you
+whether a file was deleted. The report includes allowed calls, such as
+deletions in a scratch directory.
 
-All seven v3 adapters use the same observer after their native normalization.
-The installed bootstrap forwards `--state-dir`, enabling observations under
-`STATE_DIR/observations/deletions.sqlite3`. Direct adapter invocations and Python
-callers enable it only when an observation directory is supplied. Older adapters
-and uninstalled source changes do not observe live traffic.
+Installed hooks write to `STATE_DIR/observations/deletions.sqlite3` on the
+local machine. All seven v3 adapters use the same recorder. When you invoke
+an adapter directly, it records attempts only if you supply an observation
+directory.
 
 ## Read the report
 
-```bash
-python3 safe-yolo observations
-python3 safe-yolo observations --state-dir /path/to/state
-python3 safe-yolo --home /path/to/safe-yolo observations
+Run the first command for the default installation. Use one of the other
+forms if you chose a different state directory or installation root.
+
+```sh
+safe-yolo observations
+safe-yolo observations --state-dir /path/to/state
+safe-yolo --home /path/to/safe-yolo observations
 ```
 
 The command returns grouped JSON and opens SQLite read-only. An absent database
 returns an empty report without creating directories. An unsafe, corrupt, or
 unreadable database returns a fixed `observation unavailable` error and exit 2.
 There is no purge, retry-permission, learned-rule, or deletion command.
+
+## What the report contains
 
 Each group contains its harness, sanitized command shape, parsing coverage,
 recognition flag, allow/deny outcome, policy ID, version, source fingerprint,
@@ -38,6 +41,8 @@ intercepted tool invocations, not deleted targets or successfully executed work.
 `<relative>`, `<home>`, `<glob>`, and `<dynamic>`. Arbitrary flags and their values
 are never copied into shapes. Commands, arguments, paths, environment values,
 file contents, and native payloads are not stored.
+
+## Privacy
 
 Session and effective working-directory identities are HMAC fingerprints using
 a random key private to this database. The policy-context fingerprint covers
@@ -69,6 +74,8 @@ and lexical candidates can be false positives. Native hooks can also be skipped,
 untrusted, or unsupported by a tool path. The report is incomplete operational
 evidence, not a tamper-proof ledger, a deletion guarantee, or permission authority.
 
+## Storage and failures
+
 The observation directory is created with mode 0700 and database with mode 0600.
 Existing insecure directories/files, static symlinks at any path component,
 hard-linked database files, and unsafe SQLite journal/sidecar paths are refused.
@@ -83,8 +90,3 @@ capacity, nothing is purged: a new event fails, the hook emits the fixed diagnos
 unchanged. Contention, corruption, schema mismatch, permissions, and other logger
 failures have the same enforcement behavior. Failed writes are missing from the
 report; no durable dropped-event counter or complete-coverage claim is provided.
-
-Installed runtime activation remains a separate operator action. Native Codex
-trust is tied to the exact hook-definition hash and must be reviewed after a pin
-change. Doctor reads that saved trust and reports when Codex will skip the hook;
-a directly invoked adapter alone cannot prove native hook execution.
