@@ -11,9 +11,15 @@ project:
 decisions:
   # Stack
   language:
-    choice: outside-catalogue
-    using: "Zero-dependency Python 3.12+ (stdlib only, tested on Linux) + thin JS OpenCode plugin shims"
-    reason: "Runs on Python 3.12+ with zero third-party packages, keeping hook startup fast and supply-chain surface minimal."
+    choice: python-stdlib
+    reason: "The CLI and hooks use Python 3.12+ with no third-party dependencies. OpenCode uses a thin JavaScript plugin. CI runs stdlib unittest."
+    reviewed_epoch: 2
+    reviewed_on: 2026-12-22
+  secrets:
+    choices: [platform-native-secrets]
+    reason: "The publish job in .github/workflows/publish.yml receives the job-scoped GitHub token as GH_TOKEN. Local hooks need no service credentials."
+    reviewed_epoch: 1
+    reviewed_on: 2026-12-22
   web_ui:
     choice: not-applicable
     reason: "Local agent hook guard and CLI; no web interface."
@@ -87,13 +93,16 @@ decisions:
   errors:
     choice: not-applicable
     reason: "Deterministic allow/deny hook verdicts and explicit CLI exit codes; no Effect error channel."
-  state_machines:
-    choice: not-applicable
-    reason: "Stateless per-command evaluation and release install/doctor scripts; no durable workflow engine."
+  test_policy:
+    choice: outside-catalogue
+    using: "Unit tests for behavior changes and an isolated package check on each pull request"
+    reason: "AGENTS.md requires tests for every behavior change. tests.yml runs the suite and package check without counting test declarations."
+    reviewed_epoch: 1
+    reviewed_on: 2026-12-22
   codebase:
     choice: outside-catalogue
     using: "Python unittest suite (tests/unit) + packaged install verification (scripts/publish.py --check)"
-    reason: "Every PR and push runs unit tests and full packaged-install verification in .github/workflows/tests.yml."
+    reason: "Decisions are stateless. On pull requests and pushes to main, tests.yml verifies decisions and installation state transitions with unittest and scripts/publish.py --check."
   static_analysis:
     choice: not-applicable
     reason: "Zero-dependency Python 3 codebase validated by unittest and scripts/publish.py --check; no JS/TS static analysis toolchain."
@@ -105,7 +114,9 @@ decisions:
     reason: "PStack 6/6 core skills are installed on the machine, paired with repo verification skill .agents/skills/verify-safe-yolo/SKILL.md (symlinked in .claude/skills/verify-safe-yolo)."
   prose:
     choice: short-agents-md
-    reason: "Compact AGENTS.md (under 55 lines, symlinked by CLAUDE.md) covering layout, exact commands, and safety rules."
+    reason: "AGENTS.md keeps the clean checkout requirement, hook integrity rules, verification commands and release restrictions together. CLAUDE.md links to that same file."
+    reviewed_epoch: 2
+    reviewed_on: 2026-12-22
   human_review:
     choice: outside-catalogue
     using: "PR review + tests.yml CI before merge (PUBLISHING.md)"
