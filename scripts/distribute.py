@@ -1,4 +1,4 @@
-"""User-facing, reversible Safe YOLO private-beta distribution workflow."""
+"""Install and manage Safe YOLO integrations."""
 
 from __future__ import annotations
 
@@ -844,7 +844,7 @@ def _current_commit(source: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="safe-yolo",
-        description="Manage the harness-agnostic Safe YOLO private beta.",
+        description="Install, check, update, or remove Safe YOLO for your coding agents.",
     )
     parser.add_argument("--home", type=Path, default=Path("~/.safe-yolo").expanduser())
     parser.add_argument("--user-home", type=Path, default=Path.home())

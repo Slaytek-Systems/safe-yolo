@@ -1,6 +1,6 @@
 # Legacy policy definitions
 
-The 3.x hooks use the [allow and deny rules](../docs/architecture.md) in
+The v3 engine hooks use the [allow and deny rules](../docs/architecture.md) in
 `engine/consequences_v3.py`. The color classifications below describe the
 earlier policy model.
 

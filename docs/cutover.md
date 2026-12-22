@@ -2,7 +2,7 @@
 
 > Historical note. This document describes an earlier stage of development.
 > See the [installation guide](download-install.md) and [current policy](architecture.md)
-> for the published 3.x series.
+> for current releases.
 
 This repository produces a source candidate. It does not authorize installation or activation.
 

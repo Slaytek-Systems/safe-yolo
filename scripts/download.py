@@ -112,10 +112,10 @@ def extract(archive: Path, destination: Path) -> Path:
 def download_latest(destination: Path) -> Path:
     releases = json.loads(fetch(f'https://api.github.com/repos/{REPOSITORY}/releases?per_page=20', 1024 * 1024))
     for release in releases:
-        if release.get('draft'):
+        if release.get('draft') or release.get('prerelease'):
             continue
         tag = release.get('tag_name', '')
-        if not re.fullmatch(r'v3\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?', tag):
+        if not re.fullmatch(r'v3\.[0-9]+\.[0-9]+', tag):
             continue
         filename = f'safe-yolo-{tag[1:]}.zip'
         assets = {item['name']: item for item in release.get('assets', [])}
@@ -132,7 +132,7 @@ def download_latest(destination: Path) -> Path:
         archive = destination / filename
         archive.write_bytes(data)
         return extract(archive, destination / 'extracted')
-    raise RuntimeError('No complete public Safe YOLO release is available.')
+    raise RuntimeError('No complete stable Safe YOLO 3.x release is available.')
 
 
 def main() -> int:

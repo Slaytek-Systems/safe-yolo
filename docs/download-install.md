@@ -43,7 +43,7 @@ cat download.py
 python3 download.py --harness cursor
 ```
 
-The installer fetches the newest complete 3.x release, including betas, and
+The installer fetches the newest complete stable 3.x release and
 checks the ZIP against its SHA-256 checksum. Omit `--harness` only if you want
 all detected integrations. In that mode the installer lists OpenCode V1 under
 `skipped` and continues with the other tools.
@@ -79,7 +79,7 @@ Replace the example version with the one you downloaded. Continue only if
 `sha256sum` reports `OK`.
 
 ```sh
-version=3.0.0-beta.18
+version=3.0.0
 sha256sum -c "safe-yolo-$version.zip.sha256"
 ```
 
@@ -93,6 +93,10 @@ python3 safe-yolo install --harness cursor
 [Activate and verify](#activate-and-verify) the integration.
 
 ## Update
+
+Use the same command to upgrade from a 3.0.0 beta or update a stable
+installation. Once you have 3.0.0, automatic release selection skips
+prereleases. Your local customizations stay in place.
 
 ```sh
 safe-yolo update
@@ -109,9 +113,10 @@ the new location. Updates use the directory recorded at installation.
 
 ## Add local restrictions
 
-Local customizations live outside versioned releases at
-`~/.safe-yolo/customizations.json`. Install, update, rollback, and uninstall
-preserve this file. For example:
+You can ask your agent to draft extra restrictions using the tool IDs
+and paths you choose. Review the draft before applying it. For example,
+this configuration blocks one tool and protects a private directory.
+Replace both example values with your own.
 
 ```json
 {
@@ -119,6 +124,10 @@ preserve this file. For example:
   "private_paths": ["/absolute/path/to/private-material"]
 }
 ```
+
+Save the settings in `~/.safe-yolo/customizations.json`. If the file
+already exists, merge your changes with the settings you want to keep.
+Install, update, rollback, and uninstall preserve this file.
 
 `deny_tools` matches exact normalized tool IDs. Use absolute paths for
 `private_paths`. These settings can only add restrictions. Invalid JSON,

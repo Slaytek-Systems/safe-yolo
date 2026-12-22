@@ -37,7 +37,8 @@ It excludes Git history, tests, and host snapshots.
 3. Check the tag, ZIP, and checksum on [GitHub Releases](https://github.com/Slaytek-Systems/safe-yolo/releases).
    Verify a [fresh install and an update](docs/download-install.md) in isolated environments.
 
-During beta, the workflow marks releases as prereleases. It refuses to
+The workflow marks versions with a suffix such as `-beta.1` as prereleases.
+Versions without a suffix publish as regular releases. The workflow refuses to
 overwrite assets or move tags. If a tag points to another commit, stop and
 investigate. Use a new version for corrections. Restrict write access to
 trusted maintainers because the workflow can't prevent later tag changes.

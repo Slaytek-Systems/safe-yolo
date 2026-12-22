@@ -1,9 +1,14 @@
 # Safe YOLO
 
-Safe YOLO checks tool calls before your coding agent runs them. Your agent can
-edit code, run tests, and push a feature branch. If it tries to force-push or
-directly delete a project file, Safe YOLO blocks the call and suggests a safer way to
-continue. It never asks you to approve a blocked action.
+**Maximum agency, minimal regret.**
+
+Let your coding agent edit files, run tests, and push a branch without
+stopping for approval at every step. Safe YOLO adds a local hook to the
+agent you already use. When it sees a risky action like a force push, it
+blocks that call and suggests a safer way to finish the job.
+
+These defaults grew out of daily use. Start with them, then ask your agent
+to help you decide what else you want to protect.
 
 [Install Safe YOLO](docs/download-install.md) · [Check agent support](docs/harness-support.md) · [Download a release](https://github.com/Slaytek-Systems/safe-yolo/releases)
 
@@ -32,7 +37,7 @@ the hook. Keep access controls, branch protection, and backups in place.
 
 ## Get started
 
-The beta runs locally on Linux with Python 3.12 or newer. Hook checks use
+Safe YOLO runs locally on Linux with Python 3.12 or newer. Hook checks use
 the Python standard library and need no network connection or background
 service.
 
@@ -49,6 +54,20 @@ service.
    Review the hook in `/hooks` after every install or update.
 3. Run `safe-yolo doctor`. It checks the installed files and tests the hook
    directly. Confirm that your running agent loaded it, too.
+
+## Make it yours
+
+Ask your agent to review the defaults with you. Here's a starting prompt.
+
+> Read the Safe YOLO policy and installation guide. Compare the defaults
+> with how I work in this project. Explain what would still be allowed,
+> suggest any extra tools or paths worth blocking, and draft a
+> `customizations.json` file for me to review. Leave my settings unchanged.
+
+[Local settings](docs/download-install.md#add-local-restrictions) can add
+restrictions and survive updates. Apply them yourself outside the agent
+session. To change a built-in rule, work with your agent in a separate
+source checkout and build your own version.
 
 ## Learn more
 

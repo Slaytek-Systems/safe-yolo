@@ -2,7 +2,7 @@
 
 > Historical note. This document describes an earlier stage of development.
 > See the [installation guide](download-install.md) and [current policy](architecture.md)
-> for the published 3.x series.
+> for current releases.
 
 The 3.0.0-beta.3 candidate fixes a false positive when an add/update patch
 contains deletion-marker text in its file contents. Body lines begin with an
