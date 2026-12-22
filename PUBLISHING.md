@@ -1,31 +1,50 @@
-# Publish Safe YOLO
+# Build and publish Safe YOLO
 
-Develop, review, and publish from this repository. No distribution checkout is
-needed. The software remains under `DISTRIBUTION-LICENSE.txt`; public source
-availability does not replace that custom permission with an open-source license.
+Use this repository for source changes, reviews, and releases. The
+[distribution terms](DISTRIBUTION-LICENSE.txt) apply to the source and downloads.
 
-1. Make changes on a branch. Give every changed release a new `VERSION`, update
-   `RELEASE.md`, and run `python3 -m unittest discover -s tests/unit`.
-2. Commit, then run `python3 scripts/publish.py --check`. This builds from the
-   clean source commit and tests an isolated Codex, Claude Code, Cursor,
-   OpenCode and Antigravity installation, doctor, update, and uninstall. It does not touch your live tools.
-3. Open a PR, complete review and CI, and merge into `main`.
-4. Run **Publish Safe YOLO** in GitHub Actions on `main`, or:
-   `gh workflow run publish.yml --repo Slaytek-Systems/safe-yolo --ref main`.
-5. Verify the public ZIP and checksum, fresh installation, and global update.
+## Verify a change
 
-The workflow builds its own artifacts, binds the tag and package to its exact
-source commit, and only grants repository write access to the publish job after
-validation. Releases are prereleases during beta. It never overwrites assets or
-moves tags; corrections need another version. A tag existing at another commit
-blocks publication. Tag checks are observations, not immutable-tag enforcement.
-Only trusted maintainers should have repository write access.
+Work on a branch. For a new release, update [VERSION](VERSION) and
+[the release notes](RELEASE.md) together. Run the unit tests with Python 3.12.
 
-## Existing installations
+```sh
+python3 -m unittest discover -s tests/unit
+```
 
-The old `Slaytek-Systems/safe-yolo-releases` repo remains a compatibility archive.
-The migration publishes the exact beta.7 ZIP and checksum there once. Its old
-updater installs that bridge, whose management command then fetches all future
-updates here. Its installer and README direct new users here. Keep old release
-URLs available; do not delete or repurpose them. No subsequent releases need
-mirroring. Users can also install from this repo directly.
+Commit your changes. From the clean checkout, run the package check.
+
+```sh
+python3 scripts/publish.py --check
+```
+
+This builds a ZIP and tests installation, diagnostics, update, and removal
+in a temporary home for Codex, Claude Code, Cursor, OpenCode, and Antigravity.
+It leaves your own integrations alone. A fresh Codex installation should
+report that hook approval is missing.
+
+To keep a local ZIP and checksum, choose an output directory and run
+`python3 scripts/package.py --output /path/to/downloads`. The archive includes
+the runtime, management scripts, user guides, and distribution notice.
+It excludes Git history, tests, and host snapshots.
+
+## Publish a release
+
+1. Open a pull request. Complete review and CI before merging into `main`.
+2. Run [Publish Safe YOLO](https://github.com/Slaytek-Systems/safe-yolo/actions/workflows/publish.yml)
+   on `main`. The workflow builds from that commit and grants write access
+   to the publish job only after validation.
+3. Check the tag, ZIP, and checksum on [GitHub Releases](https://github.com/Slaytek-Systems/safe-yolo/releases).
+   Verify a [fresh install and an update](docs/download-install.md) in isolated environments.
+
+The workflow marks versions with a suffix such as `-beta.1` as prereleases.
+Versions without a suffix publish as regular releases. The workflow refuses to
+overwrite assets or move tags. If a tag points to another commit, stop and
+investigate. Use a new version for corrections. Restrict write access to
+trusted maintainers because the workflow can't prevent later tag changes.
+
+## Keep older downloads available
+
+The former `Slaytek-Systems/safe-yolo-releases` repository holds the beta.7
+bridge release. Older installations use that update to switch to this
+repository. Preserve the existing URLs. Later releases need no mirror.

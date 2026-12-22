@@ -1,4 +1,8 @@
-# Reconciliation backlog
+# Early Mac and Linux policy migration
+
+> Historical note. This document describes an earlier stage of development.
+> See the [installation guide](download-install.md) and [current policy](architecture.md)
+> for current releases.
 
 This is the explicit migration backlog between the preserved Mac reference and the authoritative devbox baseline. It is policy work, not a host cutover.
 

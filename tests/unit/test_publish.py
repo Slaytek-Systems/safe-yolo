@@ -60,6 +60,19 @@ class PublicationTests(unittest.TestCase):
         self.assertIn('--prerelease', command)
         self.assertNotIn('--clobber', command)
 
+    @patch.dict('os.environ', environment)
+    @patch('scripts.publish.subprocess.run')
+    @patch('scripts.publish.subprocess.check_output')
+    def test_stable_release_verifies_tag_without_prerelease_flag(self, output, run):
+        observed = json.dumps({'object': {'type': 'commit', 'sha': self.revision}})
+        output.side_effect = ['[]', observed, observed]
+        publish(Path('/tmp/release.zip'), '3.0.0', self.revision)
+        command = run.call_args.args[0]
+        self.assertEqual(['gh', 'release', 'create', 'v3.0.0'], command[:4])
+        self.assertIn('--verify-tag', command)
+        self.assertNotIn('--prerelease', command)
+        self.assertNotIn('--clobber', command)
+
 
 class AcceptanceIsolationTests(unittest.TestCase):
     @patch('scripts.package.verify_source', return_value='a' * 40)

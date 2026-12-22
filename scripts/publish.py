@@ -125,7 +125,8 @@ def publish(archive: Path, version: str, revision: str) -> None:
     verify_tag()
     subprocess.run(['gh', 'release', 'create', tag, str(archive),
                     str(archive.with_suffix('.zip.sha256')), '--repo', REPOSITORY,
-                    '--verify-tag', '--prerelease', '--title', f'Safe YOLO {tag}',
+                    '--verify-tag', *(['--prerelease'] if '-' in version else []),
+                    '--title', f'Safe YOLO {tag}',
                     '--notes-file', str(ROOT / 'RELEASE.md')], check=True)
     verify_tag()
 

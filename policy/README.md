@@ -1,4 +1,8 @@
-# Canonical policy
+# Legacy policy definitions
+
+The v3 engine hooks use the [allow and deny rules](../docs/architecture.md) in
+`engine/consequences_v3.py`. The color classifications below describe the
+earlier policy model.
 
 `policy.json` is the portable policy source. Host adapters resolve its symbolic protected paths (`${SAFE_YOLO_HOME}`, `${CODEX_HOME}`) and may add host facts, but cannot weaken action classifications.
 

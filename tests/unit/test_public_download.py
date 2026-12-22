@@ -1,3 +1,6 @@
+import hashlib
+import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -7,10 +10,31 @@ from email.message import Message
 from unittest.mock import patch
 import urllib.error
 
-from scripts.download import extract, fetch, rate_limit_message
+from scripts.download import download_latest, extract, fetch, rate_limit_message
 
 
 class PublicDownloadTests(unittest.TestCase):
+    @patch('scripts.download.fetch')
+    def test_download_selects_complete_stable_release(self, request):
+        def release(version, prerelease=False):
+            name = f'safe-yolo-{version}.zip'
+            return {'tag_name': f'v{version}', 'prerelease': prerelease,
+                    'assets': [{'name': name}, {'name': name + '.sha256'}]}
+
+        releases = [release('3.0.3', True), release('3.0.2-beta.1'),
+                    release('3.0.1'), release('3.0.0')]
+        releases[2]['assets'].pop()
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w') as bundle:
+            bundle.writestr('safe-yolo-3.0.0/VERSION', '3.0.0')
+        data = buffer.getvalue()
+        checksum = f'{hashlib.sha256(data).hexdigest()}  safe-yolo-3.0.0.zip'
+        request.side_effect = [json.dumps(releases).encode(), checksum.encode(), data]
+        with tempfile.TemporaryDirectory() as folder:
+            source = download_latest(Path(folder))
+            self.assertEqual('3.0.0', (source / 'VERSION').read_text())
+        self.assertTrue(request.call_args.args[0].endswith('/v3.0.0/safe-yolo-3.0.0.zip'))
+
     def test_rejects_non_https_before_network(self):
         with self.assertRaisesRegex(RuntimeError, 'HTTPS'):
             fetch('http://example.com/release.zip')
