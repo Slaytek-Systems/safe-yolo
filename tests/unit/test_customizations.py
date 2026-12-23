@@ -26,3 +26,13 @@ class CustomizationTests(unittest.TestCase):
             (home / 'customizations.json').write_text('{"unknown": true}')
             kernel = build_kernel(safe_yolo_home=home, cursor_home=home / '.cursor', user_home=home)
             self.assertEqual('deny', kernel.evaluate({'tool_name': 'ordinary'}).outcome)
+
+    def test_a_private_path_that_cannot_be_resolved_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            (home / 'loop').symlink_to('loop')
+            for path in (f'{home}/loop', '/a\0b'):
+                with self.subTest(path=path):
+                    (home / 'customizations.json').write_text(json.dumps({'private_paths': [path]}))
+                    kernel = build_kernel(safe_yolo_home=home, cursor_home=home / '.cursor', user_home=home)
+                    self.assertEqual('customization.invalid', kernel.evaluate({'tool_name': 'ordinary'}).consequence)

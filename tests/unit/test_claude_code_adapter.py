@@ -67,6 +67,39 @@ class ClaudeCodeAdapterTests(unittest.TestCase):
                 self.assertIsNotNone(denied, command)
                 self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
 
+    def test_a_word_with_no_real_path_never_hides_the_rest_of_the_command(self):
+        # Bash leaves ~5 alone when no such user exists. A loop or a null byte leads nowhere.
+        (self.project / "loop").symlink_to("loop")
+        words = ("~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "a\0b", "\ud800")
+        for word in words:
+            with self.subTest(word=word):
+                for command, consequence in (
+                    (f"echo {word}; sudo ls", "privilege.modify"),
+                    (f"cat {word} {self.root}/home/.ssh/id_rsa", "credentials.access"),
+                    (f"ssh devbox 'cat {word}; git push --force'", "git.history_mutation"),
+                    (f"cd {word} && rm /workspace/a", "filesystem.delete"),
+                ):
+                    denied = handle_pre_tool(self.payload("Bash", {"command": command}), self.kernel)
+                    self.assertIsNotNone(denied, command)
+                    self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
+                self.assertIsNone(handle_pre_tool(self.payload("Bash", {"command": f"echo {word}"}), self.kernel))
+
+    def test_a_public_key_name_that_cannot_exist_reads_as_missing(self):
+        for name in ("missing.pub", "\0.pub"):
+            with self.subTest(name=name):
+                payload = self.payload("Bash", {"command": f"cat {self.root}/home/.ssh/{name}"})
+                self.assertIsNone(handle_pre_tool(payload, self.kernel))
+
+    def test_a_path_field_with_no_real_path_is_still_checked(self):
+        settings = str(self.root / "home" / ".claude" / "settings.json")
+        for workdir in ("~5", "~no-such-user"):
+            with self.subTest(workdir=workdir):
+                payload = self.payload("Bash", {"command": "rm /workspace/a", "workdir": workdir})
+                self.assertIsNotNone(handle_pre_tool(payload, self.kernel))
+                payload = self.payload("Edit", {"path": workdir, "file_path": settings})
+                self.assertIsNotNone(handle_pre_tool(payload, self.kernel))
+                self.assertIsNone(handle_pre_tool(self.payload("Edit", {"file_path": workdir}), self.kernel))
+
     def test_structured_edits_to_enforcement_are_denied(self):
         for tool_name, path in (
             ("Edit", self.root / "home" / ".claude" / "settings.json"),
