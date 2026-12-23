@@ -648,7 +648,7 @@ class ConsequenceKernel:
         path = Path(value)
         try:
             path = path.expanduser()
-        except RuntimeError:  # no such user, so read the ~ as written
+        except (RuntimeError, ValueError):  # no such user, so read the ~ as written
             pass
         path = cwd / path
         try:
