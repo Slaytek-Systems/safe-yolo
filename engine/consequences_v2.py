@@ -648,12 +648,12 @@ class ConsequenceKernel:
         path = Path(value)
         try:
             path = path.expanduser()
-        except RuntimeError:  # no such user, so the shell keeps the ~ as written
+        except RuntimeError:  # no such user, so read the ~ as written
             pass
         path = cwd / path
         try:
-            return path.resolve(strict=False)
-        except (OSError, RuntimeError, ValueError):  # a symlink loop or an impossible name
+            return Path(os.path.realpath(path))  # unlike Path.resolve, accepts a symlink loop
+        except (OSError, ValueError):  # an unreadable link or an impossible name
             return Path(os.path.abspath(path))
 
     @staticmethod

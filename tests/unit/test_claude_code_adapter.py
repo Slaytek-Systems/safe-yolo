@@ -68,9 +68,9 @@ class ClaudeCodeAdapterTests(unittest.TestCase):
                 self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_a_word_with_no_real_path_never_hides_the_rest_of_the_command(self):
-        # Bash leaves ~5 alone when no such user exists. A loop or a null byte leads nowhere.
+        # `~;` and an unknown `~5` read as user names. A loop or a null byte leads nowhere.
         (self.project / "loop").symlink_to("loop")
-        words = ("~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "a\0b", "\ud800")
+        words = ("~", "~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "a\0b", "\ud800")
         for word in words:
             with self.subTest(word=word):
                 for command, consequence in (
@@ -83,6 +83,22 @@ class ClaudeCodeAdapterTests(unittest.TestCase):
                     self.assertIsNotNone(denied, command)
                     self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
                 self.assertIsNone(handle_pre_tool(self.payload("Bash", {"command": f"echo {word}"}), self.kernel))
+
+    def test_links_before_a_loop_are_still_followed(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "loop").symlink_to("loop")
+        scratch = self.root / "scratch"
+        scratch.mkdir()
+        (scratch / "link").symlink_to(outside)
+        kernel = build_kernel(
+            safe_yolo_home=self.root / "safe-yolo", claude_home=self.root / "home" / ".claude",
+            user_home=self.root / "home", cwd=self.project, scratch_paths=(str(scratch),),
+        )
+        for name, denied in (("a", False), ("link/a", True), ("link/loop", True)):
+            with self.subTest(name=name):
+                answer = handle_pre_tool(self.payload("Bash", {"command": f"rm {scratch}/{name}"}), kernel)
+                self.assertEqual(denied, answer is not None)
 
     def test_a_public_key_name_that_cannot_exist_reads_as_missing(self):
         for name in ("missing.pub", "\0.pub"):
