@@ -622,9 +622,12 @@ class OpenCodeLifecycleTests(unittest.TestCase):
         pid_file = self.root / "adapter.pid"
         bootstrap = self.root / "slow_bootstrap.py"
         bootstrap.write_text(
-            "import subprocess, sys, time\n"
+            "import os, pathlib, subprocess, sys, time\n"
             "adapter = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-            f"open({str(pid_file)!r}, 'w').write(str(adapter.pid))\n"
+            # The driver stops this process once the file exists, so the file must appear complete.
+            f"part = pathlib.Path({str(pid_file) + '.part'!r})\n"
+            "part.write_text(str(adapter.pid))\n"
+            f"os.replace(part, {str(pid_file)!r})\n"
             "time.sleep(60)\n"
         )
         plugin = self.root / "slow.js"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import json
 import os
 from pathlib import Path
@@ -53,13 +54,20 @@ class DenyOnlyKernel(ConsequenceKernel):
                 paths = settings.get('private_paths', [])
                 if any(not Path(path).is_absolute() for path in paths):
                     raise ValueError('private paths must be absolute')
-                self.private_paths = tuple(self._path(path) for path in paths)
+                # A private path that can't be resolved is an error, not a guess.
+                self.private_paths = tuple(Path(os.path.realpath(path)) for path in paths)
+                for path in self.private_paths:
+                    try:
+                        os.stat(path)
+                    except OSError as error:
+                        if error.errno == errno.ELOOP:
+                            raise ValueError('private path is a symlink loop') from error
                 self.credential_paths += self.private_paths
                 self.denied_tools = {name.lower() for name in settings.get('deny_tools', [])}
             except FileNotFoundError:
                 if customizations_path.is_symlink():
                     self.customization_error = True
-            except (OSError, ValueError, TypeError):
+            except (OSError, RecursionError, ValueError, TypeError):
                 self.customization_error = True
 
     def evaluate(self, payload: dict[str, Any]) -> Decision:

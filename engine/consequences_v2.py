@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 import glob
+import os
 from pathlib import Path
 import re
 import shlex
@@ -358,9 +359,9 @@ class ConsequenceKernel:
         self.private_paths: tuple[Path, ...] = ()
         self.scratch_paths = tuple(self._path(path) for path in scratch_paths)
 
-    @staticmethod
-    def _path(value: str) -> Path:
-        return Path(value).expanduser().resolve(strict=False)
+    @classmethod
+    def _path(cls, value: str) -> Path:
+        return cls._resolve_from(value, Path())
 
     def evaluate(self, payload: dict[str, Any]) -> Decision:
         tool_name = str(payload.get("tool_name") or "").lower()
@@ -459,7 +460,7 @@ class ConsequenceKernel:
             return False
         try:
             info = path.stat()
-        except OSError:
+        except (OSError, ValueError):
             return True
         return not (stat.S_ISREG(info.st_mode) and info.st_nlink > 1)
 
@@ -643,10 +644,17 @@ class ConsequenceKernel:
 
     @staticmethod
     def _resolve_from(value: str, cwd: Path) -> Path:
-        path = Path(value).expanduser()
-        if not path.is_absolute():
-            path = cwd / path
-        return path.resolve(strict=False)
+        # An exception here would leave the rest of the command unchecked.
+        path = Path(value)
+        try:
+            path = path.expanduser()
+        except (RuntimeError, ValueError):  # no such user, so read the ~ as written
+            pass
+        path = cwd / path
+        try:
+            return Path(os.path.realpath(path))  # unlike Path.resolve, accepts a symlink loop
+        except (OSError, RecursionError, ValueError):  # an unreadable link, a huge chain or an impossible name
+            return Path(os.path.abspath(path))
 
     @staticmethod
     def _inside(path: Path, roots: tuple[Path, ...]) -> bool:

@@ -67,6 +67,57 @@ class ClaudeCodeAdapterTests(unittest.TestCase):
                 self.assertIsNotNone(denied, command)
                 self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
 
+    def test_a_word_with_no_real_path_never_hides_the_rest_of_the_command(self):
+        # `~;` and an unknown `~5` read as user names. A loop or a null byte leads nowhere.
+        (self.project / "loop").symlink_to("loop")
+        for number in range(1_100):
+            (self.project / f"link{number + 1}").symlink_to(f"link{number}")
+        words = ("~", "~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "link1100", "a\0b", "\ud800", "~a\0b", "~\ud800")
+        for word in words:
+            with self.subTest(word=word):
+                for command, consequence in (
+                    (f"echo {word}; sudo ls", "privilege.modify"),
+                    (f"cat {word} {self.root}/home/.ssh/id_rsa", "credentials.access"),
+                    (f"ssh devbox 'cat {word}; git push --force'", "git.history_mutation"),
+                    (f"cd {word} && rm /workspace/a", "filesystem.delete"),
+                ):
+                    denied = handle_pre_tool(self.payload("Bash", {"command": command}), self.kernel)
+                    self.assertIsNotNone(denied, command)
+                    self.assertIn(consequence, denied["hookSpecificOutput"]["permissionDecisionReason"])
+                self.assertIsNone(handle_pre_tool(self.payload("Bash", {"command": f"echo {word}"}), self.kernel))
+
+    def test_links_before_a_loop_are_still_followed(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "loop").symlink_to("loop")
+        scratch = self.root / "scratch"
+        scratch.mkdir()
+        (scratch / "link").symlink_to(outside)
+        kernel = build_kernel(
+            safe_yolo_home=self.root / "safe-yolo", claude_home=self.root / "home" / ".claude",
+            user_home=self.root / "home", cwd=self.project, scratch_paths=(str(scratch),),
+        )
+        for name, denied in (("a", False), ("link/a", True), ("link/loop", True)):
+            with self.subTest(name=name):
+                answer = handle_pre_tool(self.payload("Bash", {"command": f"rm {scratch}/{name}"}), kernel)
+                self.assertEqual(denied, answer is not None)
+
+    def test_a_public_key_name_that_cannot_exist_reads_as_missing(self):
+        for name in ("missing.pub", "\0.pub"):
+            with self.subTest(name=name):
+                payload = self.payload("Bash", {"command": f"cat {self.root}/home/.ssh/{name}"})
+                self.assertIsNone(handle_pre_tool(payload, self.kernel))
+
+    def test_a_path_field_with_no_real_path_is_still_checked(self):
+        settings = str(self.root / "home" / ".claude" / "settings.json")
+        for workdir in ("~5", "~no-such-user"):
+            with self.subTest(workdir=workdir):
+                payload = self.payload("Bash", {"command": "rm /workspace/a", "workdir": workdir})
+                self.assertIsNotNone(handle_pre_tool(payload, self.kernel))
+                payload = self.payload("Edit", {"path": workdir, "file_path": settings})
+                self.assertIsNotNone(handle_pre_tool(payload, self.kernel))
+                self.assertIsNone(handle_pre_tool(self.payload("Edit", {"file_path": workdir}), self.kernel))
+
     def test_structured_edits_to_enforcement_are_denied(self):
         for tool_name, path in (
             ("Edit", self.root / "home" / ".claude" / "settings.json"),
