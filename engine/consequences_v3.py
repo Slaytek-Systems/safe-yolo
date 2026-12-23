@@ -56,7 +56,7 @@ class DenyOnlyKernel(ConsequenceKernel):
                     raise ValueError('private paths must be absolute')
                 # A private path that can't be resolved is an error, not a guess.
                 self.private_paths = tuple(Path(os.path.realpath(path)) for path in paths)
-                for path in paths:
+                for path in self.private_paths:
                     try:
                         os.stat(path)
                     except OSError as error:
@@ -67,7 +67,7 @@ class DenyOnlyKernel(ConsequenceKernel):
             except FileNotFoundError:
                 if customizations_path.is_symlink():
                     self.customization_error = True
-            except (OSError, ValueError, TypeError):
+            except (OSError, RecursionError, ValueError, TypeError):
                 self.customization_error = True
 
     def evaluate(self, payload: dict[str, Any]) -> Decision:

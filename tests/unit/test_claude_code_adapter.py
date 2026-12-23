@@ -70,7 +70,9 @@ class ClaudeCodeAdapterTests(unittest.TestCase):
     def test_a_word_with_no_real_path_never_hides_the_rest_of_the_command(self):
         # `~;` and an unknown `~5` read as user names. A loop or a null byte leads nowhere.
         (self.project / "loop").symlink_to("loop")
-        words = ("~", "~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "a\0b", "\ud800")
+        for number in range(1_100):
+            (self.project / f"link{number + 1}").symlink_to(f"link{number}")
+        words = ("~", "~5", "~no-such-user/x", "--out=~5", ">~5", "loop/x", "link1100", "a\0b", "\ud800")
         for word in words:
             with self.subTest(word=word):
                 for command, consequence in (

@@ -653,7 +653,7 @@ class ConsequenceKernel:
         path = cwd / path
         try:
             return Path(os.path.realpath(path))  # unlike Path.resolve, accepts a symlink loop
-        except (OSError, ValueError):  # an unreadable link or an impossible name
+        except (OSError, RecursionError, ValueError):  # an unreadable link, a huge chain or an impossible name
             return Path(os.path.abspath(path))
 
     @staticmethod
