@@ -35,7 +35,10 @@ for deployments.
 
 Safe YOLO checks each visible command in a chain separated by `&&`, `||`,
 `;`, `|`, `&`, a newline, or parentheses. A `cd` changes how later paths
-resolve. Quoted text and heredoc bodies count as data.
+resolve. Quoted text and heredoc bodies count as data. Shells disagree about
+an apostrophe in `"${x:-it's}"`, and the hook isn't told which shell will run.
+The engine reads such a command as bash, a POSIX `sh`, and zsh would, and
+refuses it if any of those readings runs a restricted command.
 
 The engine doesn't trace data through a script, interpreter, or wrapper.
 It can miss effects hidden behind a variable or a tool it doesn't recognize.
@@ -90,10 +93,14 @@ Status, list, show, log, `start`, and `restart` commands work.
 This rule finds the command in chains, loops, functions, and substitutions. It
 also looks behind `command`, `builtin`, `exec`, `env`, `nohup`, `timeout`,
 `xargs`, `find -exec`, `sh -c`, `eval`, `trap`, `ssh`, and similar wrappers.
-If it can't read a command to its end, it searches the text for these commands
-and refuses what it finds.
+If no shell could read a command to its end, it searches the text for these
+commands and refuses what it finds.
 It's a guard rail. A script file, another language, a launcher it doesn't
 list, or a tool such as `fuser -k` can still send a signal.
+
+`tests/unit/test_consequence_laws.py` checks these rules on generated shell
+commands. It also lists each thing the first engine restricted that this one
+allows, and fails if that list grows.
 
 ## SSH
 

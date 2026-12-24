@@ -9,7 +9,7 @@ import shlex
 from typing import Any, Literal
 
 from engine import broad_search, process_stop
-from engine.consequences_v2 import ConsequenceKernel
+from engine.consequences_v2 import _UNQUOTED, ConsequenceKernel, Decision as V2Decision
 
 
 Outcome = Literal["allow", "deny"]
@@ -121,6 +121,40 @@ class DenyOnlyKernel(ConsequenceKernel):
                 f"recursive {search.tool} search of the whole storage root {search.root}",
             )
         return Decision("allow")
+
+    def _each_command(self, command: str, cwd: Path) -> V2Decision:
+        """Judge the chain again as a shell splits it; the older splitter can lose a command.
+
+        This reading only adds denials.
+        """
+        decision = super()._each_command(command, cwd)
+        if decision.outcome != "allow":
+            return decision
+        try:
+            commands = list(process_stop.visible_commands(command))
+        except Exception:  # a reader that cannot read the call has no decision to give
+            return decision
+        try:
+            judged = [words for words, _ in self._commands(self._chain_tokens(command)) if words]
+        except ValueError:
+            judged = []
+        if [words for words, _ in commands] == [[word.translate(_UNQUOTED) for word in words] for words in judged]:
+            return decision
+        directories: dict[Any, Path] = {}
+        for words, subshell in commands:
+            around = subshell
+            while around not in directories and around is not None:
+                around = around.outer
+            here = directories.setdefault(subshell, directories.get(around, cwd))
+            if Path(words[0]).name == "cd":
+                operands = self._cd_operands(words[1:])
+                if len(operands) == 1:
+                    directories[subshell] = self._resolve_from(operands[0], here)
+                continue
+            decision = self._shell(shlex.join(words), here)
+            if decision.outcome != "allow":
+                return decision
+        return decision
 
     @staticmethod
     def _direct_help_request(payload: dict[str, Any]) -> bool:

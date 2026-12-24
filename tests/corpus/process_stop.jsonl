@@ -327,3 +327,37 @@
 {"id": "allow-unread-zero", "command": "echo 'open\nkill -0 1148", "expected": "allow"}
 {"id": "allow-unread-status", "command": "echo 'open\nsystemctl --user status x", "expected": "allow"}
 {"id": "allow-unread-prose", "command": "echo \"it's\" don't stop or kill 1148", "expected": "allow"}
+{"id": "deny-between-default-apostrophes", "command": "echo \"${a:-it's ok}\"\nkill \"$pid\"\necho \"${b:-don't fail}\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-between-replaced-apostrophes", "command": "echo \"${x//'/}\"; kill 1148; echo \"${y//'/}\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-open-brace-default", "command": "echo \"${x:-{}\"; kill 1148; echo \"a}\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-power-after-open-brace", "command": "echo ${x:-{a}\nreboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-backticks-escaped-quotes", "command": "echo \"`\\\"systemctl\\\" --user \\\"stop\\\" x`\"", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-function-word-case", "command": "function f { case $1 in a) :;; esac\nkill 1148; }; echo $(f)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-empty-case", "command": "case x in esac; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-empty-case-substitution", "command": "x=$(case x in esac); kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-body-named-esac", "command": "case a in b) :;; a) kill 1148;; esac", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-unread-power", "command": "echo 'open\nreboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-unread-disable-now", "command": "echo 'open\nsystemctl --user disable --now x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-delete-after-redirect", "command": ">/dev/null rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-after-ansi-quote", "command": "echo $'it\\'s'; rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-after-shift", "command": "echo $((1 << 2))\nrm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-force-push-after-shift", "command": "(( n << 2 ))\ngit push --force origin x", "expected": "deny", "consequence": "git.history_mutation"}
+{"id": "deny-delete-function-word", "command": "function f { rm -rf /srv/data; }; f", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-outside-subshell-cd", "command": "(cd /tmp; >/dev/null rm x); >/dev/null rm -rf y", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "allow-data-after-default-apostrophe", "command": "echo \"${a:-it's ok}\"; echo \"kill 1148\"", "expected": "allow"}
+{"id": "allow-data-after-replaced-apostrophe", "command": "echo \"${x//'/}\"; echo \"kill 1148\"", "expected": "allow"}
+{"id": "allow-data-after-open-brace", "command": "echo \"${x:-{}\"; echo \"kill 1148\"", "expected": "allow"}
+{"id": "allow-data-backticks-escaped-quotes", "command": "echo \"`echo \\\"date && kill 1148\\\"`\"", "expected": "allow"}
+{"id": "allow-case-later-patterns", "command": "case $1 in start) :;; stop|reboot) :;; esac", "expected": "allow"}
+{"id": "allow-unread-power-help", "command": "echo 'open\nreboot --help", "expected": "allow"}
+{"id": "allow-scratch-delete-after-redirect", "command": "cd /tmp && >/dev/null rm -rf x", "expected": "allow"}
+{"id": "deny-deep-default-apostrophe", "command": "bash <<'A'\ntrap -- \"bash <<<\\\"trap -- \\\\\\\"echo \\\\\\\\\\\\\\${a:-\\\\\\\\\\\\\\\"\\\\\\\\\\\\\\${b:-it's}\\\\\\\\\\\\\\\"} \n\\\\\\\\\\\\\\\\kill \\\\\\\\\\\\\\$(cat x.pid)\\\\\\\" EXIT\\\"\" EXIT\nA", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-delete-after-short-case", "command": "case in esac; >/dev/null rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-option", "command": "time -p rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-options-end", "command": "time -- rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-output-option", "command": "time -o /tmp/x rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-case", "command": "time -- case a in a) rm -rf /srv/data;; esac", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-force-push-time-option", "command": "time -p git push --force origin main", "expected": "deny", "consequence": "git.history_mutation"}
+{"id": "allow-time-case-pattern", "command": "time -- case $1 in start) :;; stop|reboot) :;; esac", "expected": "allow"}
+{"id": "allow-time-option-data", "command": "time -p echo 'rm -rf /srv/data'", "expected": "allow"}
+{"id": "allow-scratch-delete-time-option", "command": "cd /tmp && time -p rm -rf x", "expected": "allow"}
