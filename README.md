@@ -24,6 +24,8 @@ directory.
 | Search for a setting | `rg timeout src/` | `rg timeout /` |
 | Clean up a file | `mv draft.md archive/` | `rm draft.md` |
 | Merge a pull request | `gh pr merge 42 --squash` | `gh pr merge 42 --admin` |
+| Check on a process | `ps -p 1148` | `kill 1148` |
+| Check on a service | `systemctl --user status app` | `systemctl --user stop app` |
 
 The rules also cover direct deployments and infrastructure changes, privileged
 commands, interactive or hidden remote execution, public network listeners,
