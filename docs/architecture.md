@@ -18,8 +18,8 @@ a restricted action. A failure to start a hook is a separate case.
 
 The engine checks for destructive file and Git operations, direct deployments,
 infrastructure changes, privileged execution, public listeners, credential
-access, and changes to Safe YOLO or its hooks. It also checks remote commands
-and recursive searches.
+access, and changes to Safe YOLO or its hooks. It also checks remote commands,
+recursive searches, and commands that signal processes or stop services.
 
 The v3 adapters allow `rm`, `unlink`, `rmdir`, `delete_file`, and `remove_file`
 in designated scratch directories. The default roots are `/tmp` and `~/tmp`.
@@ -40,7 +40,8 @@ resolve. Quoted text and heredoc bodies count as data.
 The engine doesn't trace data through a script, interpreter, or wrapper.
 It can miss effects hidden behind a variable or a tool it doesn't recognize.
 Use operating system permissions and provider controls to limit what the
-agent can do, even when a hook never runs.
+agent can do, even when a hook never runs. The rule for signals and services
+below reads further into a command than the other rules do.
 
 ## Recursive searches
 
@@ -62,6 +63,35 @@ Shell paths can be absolute or start with `~` or `$HOME`. Unquoted `$HOME`
 is ambiguous if the home path contains spaces or glob characters. Native
 grep tools require an absolute path for this check. The rule allows named
 subdirectories, relative paths, and searches it can't resolve.
+
+## Signals and services
+
+A process number is usually in a variable, so the engine can't tell a test run
+from the manager that keeps every user service alive. It refuses `kill`,
+`pkill`, and `killall` whatever the target. These forms still work:
+
+- `kill -l` and `--help`, which only print.
+- `kill -0`, which sends no signal.
+- `kill $!` and `kill %1` after the same command starts a job with `&`.
+  A number copied into a variable first is refused.
+
+It refuses these service commands, with or without `--user`:
+
+- `systemctl` with `stop`, `kill`, `isolate`, `exit`, `halt`, `poweroff`,
+  `reboot`, `soft-reboot`, `kexec`, `default`, `rescue`, `emergency`, or
+  `switch-root`.
+- `systemctl disable --now`, `mask --now`, `start --job-mode=isolate`, and
+  starting a unit such as `exit.target` that ends the session.
+- `loginctl terminate-*` and `kill-*`.
+- `halt`, `poweroff`, `reboot`, and `shutdown`.
+
+Status, list, show, log, `start`, and `restart` commands work.
+
+This rule finds the command in chains, loops, functions, and substitutions. It
+also looks behind `command`, `builtin`, `exec`, `env`, `nohup`, `timeout`,
+`xargs`, `find -exec`, `sh -c`, `eval`, `trap`, `ssh`, and similar wrappers.
+It's a guard rail. A script file, another language, a launcher it doesn't
+list, or a tool such as `fuser -k` can still send a signal.
 
 ## SSH
 
