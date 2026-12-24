@@ -132,7 +132,8 @@ def _layers() -> Iterator[Layer]:
     ):
         yield Layer(name, command, script, opening, close, visible=True)
     yield Layer("not", command, script, "! ", visible=True)
-    yield Layer("time", command, script, "time ", visible=True)
+    for name, opening in (("time", "time "), ("time-option", "time -p "), ("time-options-end", "time -- ")):
+        yield Layer(name, command, script, opening, visible=True)
     yield Layer("redirected", command, command, "", " 2>/dev/null", visible=True)
     for name, opening in (("assignment", "A=1 "), ("redirect-first", ">/dev/null "), ("descriptor-first", "2>/dev/null ")):
         yield Layer(name, words, simple, opening, visible=True)
@@ -460,17 +461,24 @@ class ConsequenceLaws(unittest.TestCase):
             self.hold("read", HARMLESS, broken)
 
     def test_no_text_crashes_the_recognizers(self) -> None:
-        # The kernel swallows a recognizer's errors, so each one is asked directly. Half-typed text counts too.
-        for token, case in cases("crash", DANGEROUS + HARMLESS):
-            command = case.render()
-            cut = command[: Random(token).randrange(len(command) + 1)]
-            for text in (command, cut):
-                try:
-                    self.kernel.judge(text)
-                    process_stop._inspect(text, False, 0, process_stop._Scope({}, frozenset()))
-                    broad_search.inspect(payload(text), HOME)
-                except Exception as error:
-                    self.fail(f"[{token}] {error!r} on {text!r}")
+        # The kernel swallows a recognizer's errors, so each one is asked directly.
+        # Half-typed text and statements with a word missing count too.
+        def texts() -> Iterator[tuple[str, str]]:
+            for token, case in cases("crash", DANGEROUS + HARMLESS):
+                command = case.render()
+                yield token, command
+                yield token, command[: Random(token).randrange(len(command) + 1)]
+            for statement in (*_FIXED, *APOSTROPHES):
+                for word in re.finditer(r"\S+\s*", statement):
+                    yield "a word missing", statement[: word.start()] + statement[word.end() :]
+
+        for token, text in texts():
+            try:
+                self.kernel.judge(text)
+                process_stop._inspect(text, False, 0, process_stop._Scope({}, frozenset()))
+                broad_search.inspect(payload(text), HOME)
+            except Exception as error:
+                self.fail(f"[{token}] {error!r} on {text!r}")
 
     @unittest.skipUnless(shutil.which("bash"), "needs bash to check the grammar")
     def test_the_grammar_writes_valid_shell(self) -> None:

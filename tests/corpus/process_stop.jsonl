@@ -352,3 +352,12 @@
 {"id": "allow-unread-power-help", "command": "echo 'open\nreboot --help", "expected": "allow"}
 {"id": "allow-scratch-delete-after-redirect", "command": "cd /tmp && >/dev/null rm -rf x", "expected": "allow"}
 {"id": "deny-deep-default-apostrophe", "command": "bash <<'A'\ntrap -- \"bash <<<\\\"trap -- \\\\\\\"echo \\\\\\\\\\\\\\${a:-\\\\\\\\\\\\\\\"\\\\\\\\\\\\\\${b:-it's}\\\\\\\\\\\\\\\"} \n\\\\\\\\\\\\\\\\kill \\\\\\\\\\\\\\$(cat x.pid)\\\\\\\" EXIT\\\"\" EXIT\nA", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-delete-after-short-case", "command": "case in esac; >/dev/null rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-option", "command": "time -p rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-options-end", "command": "time -- rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-output-option", "command": "time -o /tmp/x rm -rf /srv/data", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-delete-time-case", "command": "time -- case a in a) rm -rf /srv/data;; esac", "expected": "deny", "consequence": "filesystem.delete"}
+{"id": "deny-force-push-time-option", "command": "time -p git push --force origin main", "expected": "deny", "consequence": "git.history_mutation"}
+{"id": "allow-time-case-pattern", "command": "time -- case $1 in start) :;; stop|reboot) :;; esac", "expected": "allow"}
+{"id": "allow-time-option-data", "command": "time -p echo 'rm -rf /srv/data'", "expected": "allow"}
+{"id": "allow-scratch-delete-time-option", "command": "cd /tmp && time -p rm -rf x", "expected": "allow"}

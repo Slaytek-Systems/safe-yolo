@@ -250,9 +250,9 @@ class _Reader:
                     command.words.append(value)
                     if head == "function":
                         head = ""  # that was its name; a command follows
-                    elif head == "case" and value == "esac" and command.words[-2] == "in" and command.words[-4] == "case":
+                    elif head == "case" and command.words[-2:] == ["in", "esac"]:
                         head = ""  # it has no clauses, so it is already over
-                    elif not head and value not in _KEYWORDS and value not in {"time", "-p"}:
+                    elif not head and value not in _KEYWORDS and value not in {"time", "-p", "--"}:
                         head = value
                         testing = value == "[["
                     elif value == "]]" and not quoted:
@@ -835,7 +835,9 @@ def visible_commands(script: str) -> Iterator[tuple[list[str], _Subshell | None]
         for command in reader.commands if reader.certain else ():
             words = command.words[_command_start(command.words) :]
             while words[:1] == ["time"]:
-                words = words[1 + _command_start(words[1:]) :]
+                wrapper = _WRAPPERS["time"]
+                words = _after_options(words[1:], wrapper.value_letters, wrapper.value_options)
+                words = words[_command_start(words) :]
             if words and not command.substituted:
                 yield [_written(word) for word in (*words, *command.redirects)], command.subshell
 
