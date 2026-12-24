@@ -1,20 +1,41 @@
-# Safe YOLO 3.0.1
+# Safe YOLO 3.0.2
 
-This release closes a gap that could leave a whole command unchecked.
+This release stops an agent from ending processes and services that aren't
+its own.
 
 ## What was wrong
 
-A word such as `~5` or `~;` made Safe YOLO look for a user who doesn't
-exist. The check then stopped with an error, and some agents run a command
-when that happens. For example, `sudo ls` was denied, but
-`echo took ~5 min; sudo ls` and `cd ~; sudo ls` weren't checked at all.
-A looping symlink or an impossible file name did the same.
+An agent tried to stop its own leftover test run with `kill`. One of the
+numbers it passed belonged to the program that runs all of the user's
+services, so they all went down. Safe YOLO allowed it. It also allowed
+`pkill`, `killall`, `reboot` and `systemctl stop`.
 
-These words are now read as written, and the rest of the command is checked.
-Everything that already got an answer still gets the same one.
+## What is refused now
 
-A private path in your local settings that loops back on itself now blocks
-calls until you repair it.
+- **Signals:** `kill`, `pkill` and `killall`.
+- **Services:** `systemctl` commands that stop a service or end the session,
+  such as `stop`, `kill`, `isolate`, `exit` and `disable --now`, with or
+  without `--user`. Also `loginctl terminate-*` and `kill-*`.
+- **Power:** `reboot`, `halt`, `poweroff` and `shutdown`.
+
+This includes commands run through `env`, `xargs`, `find -exec`, `sh -c`,
+loops and similar. If Safe YOLO can't read a command to its end, it searches
+the text for signals and service stops, and refuses what it finds.
+
+## What still works
+
+- `kill -l`, `kill -0`, and `kill $!` or `kill %1` for a job the same shell
+  just started.
+- Service status, lists, logs, `start` and `restart`.
+
+An agent that needs to stop its own run should use its harness's stop tool.
+For anything else, it should report the process ID to a person or its
+coordinator.
+
+This is a guard rail against accidents, not a wall. A script file or another
+language can still send a signal. The
+[architecture guide](https://github.com/Slaytek-Systems/safe-yolo/blob/main/docs/architecture.md)
+lists the limits.
 
 ## Install or upgrade
 
