@@ -28,7 +28,7 @@ from engine.ssh_command import parse_ssh_invocation
 SIGNAL = "process.signal"
 SERVICE = "service.stop"
 MAX_DEPTH = 24  # scripts inside scripts; deeper ones are only searched
-MAX_AMBIGUOUS_DEPTH = 3  # scripts inside scripts that are each read as every shell would
+MAX_AMBIGUOUS = 3  # scripts inside one another that are each read as every shell would
 MAX_READINGS = 64  # values tried for the variables of one service command
 
 # Private characters that stand for shell expansions inside a word.
@@ -141,24 +141,26 @@ _WRAPPERS = {
 }
 
 
-class _Scope(NamedTuple):
-    """What a script says about the words it holds in variables."""
-
-    values: dict[str, set[str]]  # every value given to each name, by assignment or as a loop's list
-    arguments: frozenset[str]  # every word that is not a command's name
-
-
-class Hit(NamedTuple):
-    consequence: str
-    display: str
-
-
 class _Shell(Enum):
     """Which apostrophes open a quote inside a double-quoted `${...}`. The others are plain text."""
 
     BASH = "every one"
     POSIX = "those in patterns"  # sh, dash and bash --posix: plain in "${x:-it's}"
     ZSH = "none"
+
+
+class _Scope(NamedTuple):
+    """What a script says about the words it holds in variables."""
+
+    values: dict[str, set[str]]  # every value given to each name, by assignment or as a loop's list
+    arguments: frozenset[str]  # every word that is not a command's name
+    shell: _Shell = _Shell.BASH  # the shell it was read as
+    ambiguous: int = 0  # how many scripts, itself and those around it, shells read differently
+
+
+class Hit(NamedTuple):
+    consequence: str
+    display: str
 
 
 @dataclass(eq=False)
@@ -791,28 +793,30 @@ def _find_hit(args: list[str], command: _Command, scope: _Scope, depth: int) -> 
     return None
 
 
-def _readings(script: str, after_job: bool = False, depth: int = 0) -> list[_Reader]:
+def _readings(script: str, after_job: bool, depth: int, outer: _Scope) -> list[_Reader]:
     """The script as bash reads it, and as other shells do where that differs.
 
     The hook isn't told which shell will run the command.
     """
     if depth > MAX_DEPTH:
         return []
-    readings = [_Reader(script, job=after_job)]
-    readings[0].read()
-    if readings[0].ambiguous and depth > MAX_AMBIGUOUS_DEPTH:
-        readings[0].certain = False  # each further script could triple the work
-    elif readings[0].ambiguous:
-        for shell in (_Shell.POSIX, _Shell.ZSH):
-            readings.append(_Reader(script, job=after_job, shell=shell))
-            readings[-1].read()
+    first = _Reader(script, job=after_job, shell=outer.shell)
+    first.read()
+    readings = [first]
+    if first.ambiguous and outer.ambiguous >= MAX_AMBIGUOUS:
+        first.certain = False  # each further script would triple the work
+    elif first.ambiguous:
+        for shell in _Shell:
+            if shell is not outer.shell:
+                readings.append(_Reader(script, job=after_job, shell=shell))
+                readings[-1].read()
     return readings
 
 
 def _inspect(script: str, after_job: bool, depth: int, outer: _Scope) -> Hit | None:
-    readings = _readings(script, after_job, depth)
+    readings = _readings(script, after_job, depth, outer)
     for reader in readings:
-        scope = _scope(reader.commands, outer)
+        scope = _scope(reader.commands, outer)._replace(shell=reader.shell, ambiguous=outer.ambiguous + reader.ambiguous)
         hit = next(filter(None, (_command_hit(command, scope, depth) for command in reader.commands)), None)
         if hit:
             return hit
@@ -827,7 +831,7 @@ def visible_commands(script: str) -> Iterator[tuple[list[str], _Subshell | None]
     variable is written `$name` again, and any other expansion `$_`. Text
     that no shell can read to its end has none.
     """
-    for reader in _readings(script):
+    for reader in _readings(script, False, 0, _Scope({}, frozenset())):
         for command in reader.commands if reader.certain else ():
             words = command.words[_command_start(command.words) :]
             while words[:1] == ["time"]:

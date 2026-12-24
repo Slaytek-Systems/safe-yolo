@@ -351,3 +351,4 @@
 {"id": "allow-case-later-patterns", "command": "case $1 in start) :;; stop|reboot) :;; esac", "expected": "allow"}
 {"id": "allow-unread-power-help", "command": "echo 'open\nreboot --help", "expected": "allow"}
 {"id": "allow-scratch-delete-after-redirect", "command": "cd /tmp && >/dev/null rm -rf x", "expected": "allow"}
+{"id": "deny-deep-default-apostrophe", "command": "bash <<'A'\ntrap -- \"bash <<<\\\"trap -- \\\\\\\"echo \\\\\\\\\\\\\\${a:-\\\\\\\\\\\\\\\"\\\\\\\\\\\\\\${b:-it's}\\\\\\\\\\\\\\\"} \n\\\\\\\\\\\\\\\\kill \\\\\\\\\\\\\\$(cat x.pid)\\\\\\\" EXIT\\\"\" EXIT\nA", "expected": "deny", "consequence": "process.signal"}

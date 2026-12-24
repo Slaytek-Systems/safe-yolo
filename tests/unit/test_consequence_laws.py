@@ -434,7 +434,9 @@ class ConsequenceLaws(unittest.TestCase):
     def test_no_valid_context_hides_a_dangerous_command(self) -> None:
         def broken(case: Case) -> object:
             actual = self.kernel.judge(case.render())
-            expected = {case.payload.consequence, *("credentials.access" for layer in case.layers if layer.refused)}
+            # An older rule judges `env` first, so its refusal can come with its own name.
+            older = {"credentials.access" for layer in case.layers if layer.open.startswith("env ")}
+            expected = {case.payload.consequence, *older}
             return not (actual[0] == "deny" and actual[1] in expected) and actual
 
         self.hold("hidden", DANGEROUS, broken)
