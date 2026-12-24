@@ -11,26 +11,37 @@ languages or launchers it doesn't list. Words that are only data, such as an
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import islice, product
 import re
 from typing import Any, Iterator, NamedTuple
 
+from engine.broad_search import _FIND as FIND_OPTIONS
 from engine.consequences_v2 import ConsequenceKernel
 from engine.ssh_command import parse_ssh_invocation
 
 SIGNAL = "process.signal"
 SERVICE = "service.stop"
 MAX_DEPTH = 24  # scripts inside scripts; deeper ones are left unread
+MAX_READINGS = 64  # values tried for the variables of one service command
 
 # Private characters that stand for shell expansions inside a word.
 _JOB = "\ue100"  # $!, the last job this shell started
-_UNKNOWN = "\ue101"  # any other expansion
+_UNKNOWN = "\ue101"  # any other expansion; a plain variable's name follows, up to _END
+_END = "\ue102"
+_VARIABLE = re.compile(rf"{_UNKNOWN}(\w+){_END}")
 
 _KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until", "coproc", "!", "{", "}"})
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=")
 _JOB_TARGET = re.compile(rf"{_JOB}|%(?:[0-9]+|[%+-])")
-_LOOKUP = re.compile(r"-p*[vV][pvV]*")  # command -v only looks a name up
+_HEREDOC = re.compile(r"[ \t]*((?:'[^']*'|\"[^\"]*\"|\\.|[^\s;&|<>()'\"\\])+)", re.S)
+_ANSI_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{1,2})|[uU]([0-9A-Fa-f]{1,8})|([0-7]{1,3})|(.))", re.S)
+_ANSI_LETTERS = {"n": "\n", "t": "\t", "r": "\r"}
 _SIGNAL_OPTION = re.compile(r"-[A-Za-z0-9][A-Za-z0-9+-]*")
 _EMPTY_PARENTHESES = re.compile(r"\(\s*\)")
+# ${x:-word} and its kin. Inside double quotes, bash lets a ' in the word open a
+# quote and dash reads it as a character, so a script with one is read both ways.
+_DEFAULT = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^\]]*\])?:?[-=?+]")
+_SEPARATOR = re.compile(r";;&|;;|;&|;|\|&|\||\n")
 _REDIRECT = re.compile(r"<<<|<<-?|<>|<&|<|&>>?|>>|>&|>\||>")
 _SHELLS = frozenset({"bash", "dash", "fish", "ksh", "sh", "zsh"})
 
@@ -118,6 +129,9 @@ _WRAPPERS = {
 }
 
 
+_Variables = dict[str, set[str]]
+
+
 class Hit(NamedTuple):
     consequence: str
     display: str
@@ -128,6 +142,7 @@ class _Command:
     words: list[str]
     after_job: bool  # an earlier command of this script went to the background
     stdin: str | None = None  # a here-string or heredoc body
+    inputs: int = 0  # redirections of standard input so far; the last one counts
 
 
 class _Reader:
@@ -138,14 +153,16 @@ class _Reader:
     reject ends the reading; commands already read are kept.
     """
 
-    def __init__(self, text: str, depth: int = 0, job: bool = False) -> None:
+    def __init__(self, text: str, depth: int = 0, job: bool = False, dash: bool = False) -> None:
         self.text = text
         self.at = 0
         self.commands: list[_Command] = []
         self.job = job
         self.depth = depth
-        self.heredocs: list[tuple[_Command, str, bool, bool]] = []
-        self.arithmetic = True  # off once `((` turns out to open two subshells
+        self.heredocs: list[tuple[_Command, int, str, bool, bool]] = []
+        self.dash = dash  # read "${x:-it's}" as dash does
+        self.ambiguous = False
+        self.subshells = 0  # times `((` turned out to open two subshells
 
     def read(self) -> list[_Command]:
         self._script("")
@@ -163,7 +180,8 @@ class _Reader:
         redirect = ""
         head = ""  # the first word that is not a keyword
         testing = False  # inside [[ ]], where | and ( are not shell marks
-        groups = cases = 0
+        cases = 0
+        groups: list[bool] = []  # open subshells, each with the job state around it
 
         def add(text: str) -> None:
             nonlocal word
@@ -177,14 +195,12 @@ class _Reader:
                 value = "".join(word)
                 if redirect == "<<<":
                     command.stdin = value
-                elif redirect in {"<<", "<<-"}:
-                    self.heredocs.append((command, value, redirect == "<<-", quoted))
                 elif not redirect:
                     command.words.append(value)
                     if not head and value not in _KEYWORDS:
                         head = value
                         testing = value == "[["
-                    elif value == "]]":
+                    elif value == "]]" and not quoted:
                         testing = False
                 redirect = ""
             word, quoted = None, False
@@ -193,6 +209,7 @@ class _Reader:
             nonlocal command, redirect, head, testing, cases
             end_word()
             cases += (head == "case") - (head == "esac")
+            self.job = self.job and head != "wait"  # a finished job's number can be reused
             if command.words:
                 self.commands.append(command)
             command = _Command([], self.job)
@@ -243,23 +260,26 @@ class _Reader:
                     command = _Command([], self.job)
                 elif word is None:
                     self.at += 1
-                    groups += 1
+                    groups.append(self.job)
                     end_command()
                 else:
                     self.at += 1  # an array or an extended glob: data around any substitutions
-                    add(self._expansions(")"))
+                    add(self._expansions(")", comments=True))
                     self.at += 1
             elif char == ")":
                 end_word()
-                if groups:
-                    groups -= 1
-                elif closing == ")" and cases + (head == "case") - (head == "esac") <= 0:
+                open_case = cases + (head == "case") - (head == "esac") > 0
+                if closing == ")" and not groups and not open_case:
                     break
+                if groups and not open_case:
+                    self.job = groups.pop()  # its jobs are not the outer shell's
                 end_command()
                 self.at += 1
             elif char in ";|\n":
+                mark = _SEPARATOR.match(self.text, self.at)
+                assert mark is not None
                 end_command()
-                self.at += 2 if char == "|" and self._next(1) == "&" else 1
+                self.at = mark.end()
                 if char == "\n":
                     self._heredoc_bodies()
             elif char == "&" and self._next(1) != ">":
@@ -268,13 +288,28 @@ class _Reader:
                 end_command()
                 self.at += 2 if double else 1
             elif char in "<>&":
-                if word is not None and "".join(word).isdigit():
-                    word = None  # the descriptor number in 2>file
+                descriptor = "".join(word) if word and not quoted else ""
+                if descriptor.isdigit():
+                    word = None  # the number in 2>file
                 end_word()
                 operator = _REDIRECT.match(self.text, self.at)
                 assert operator is not None
                 redirect = operator.group()
                 self.at = operator.end()
+                from_input = redirect[0] == "<" and (not descriptor.isdigit() or int(descriptor) == 0)
+                if from_input:
+                    command.inputs += 1
+                    command.stdin = None
+                marker = _HEREDOC.match(self.text, self.at) if redirect in {"<<", "<<-"} else None
+                if marker:  # its word is never expanded
+                    self.at = marker.end()
+                    name = re.sub(r"\\(.)|['\"]", r"\1", marker.group(1))
+                    self.heredocs.append(
+                        (command, command.inputs if from_input else -1, name, redirect == "<<-", name != marker.group(1))
+                    )
+                    redirect = ""
+                elif not from_input and redirect == "<<<":
+                    redirect = "<"
             elif char in " \t\r":
                 end_word()
                 self.at += 1
@@ -289,7 +324,7 @@ class _Reader:
 
     def _arithmetic(self, opening: str) -> bool:
         """Step over `((...))` or `$((...))`, which is data around any substitutions."""
-        if not self.arithmetic or not self.text.startswith(opening, self.at):
+        if self.subshells > 15 or not self.text.startswith(opening, self.at):
             return False
         start = self.at
         self.at += len(opening)
@@ -297,19 +332,21 @@ class _Reader:
         if self.text.startswith("))", self.at):
             self.at += 2
             return True
-        self.at, self.arithmetic = start, False
+        self.at = start
+        self.subshells += 1  # each costs a second reading, so there is a limit
         return False
 
     def _ansi_quote(self) -> str:
         found = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.S).match(self.text, self.at)
         assert found is not None
         self.at = found.end()
-        return re.sub(r"\\(.)", r"\1", found.group(1), flags=re.S)
+        return _ANSI_ESCAPE.sub(_ansi_character, found.group(1))
 
-    def _expansions(self, closing: str) -> str:
+    def _expansions(self, closing: str, *, apostrophes: bool = False, comments: bool = False) -> str:
         """Text up to the closing mark, which is left unread, as inside double quotes.
 
-        With `)` or `}` for a closing mark, inner pairs and quotes are followed.
+        With `)` or `}` for a closing mark, inner pairs and quotes are followed,
+        unless `apostrophes` says that ' is only a character here.
         """
         out: list[str] = []
         opening = {")": "(", "}": "{"}.get(closing)
@@ -325,14 +362,18 @@ class _Reader:
                 self.at += 2
                 continue
             if char in "$`":
-                out.append(self._expansion())
+                out.append(self._expansion(quoted=apostrophes or not opening))
                 continue
             if opening and char == '"' and self.depth < MAX_DEPTH:
                 self.at += 1
                 out.append(self._expansions('"'))
                 self.at += 1
                 continue
-            if opening and char == "'":
+            if comments and char == "#" and self.text[self.at - 1] in " \t\n(":
+                newline = self.text.find("\n", self.at)
+                self.at = len(self.text) if newline < 0 else newline
+                continue
+            if opening and char == "'" and not apostrophes:
                 end = self.text.find("'", self.at + 1)
                 end = len(self.text) if end < 0 else end
                 out.append(self.text[self.at + 1 : end])
@@ -344,7 +385,7 @@ class _Reader:
         self.depth -= 1
         return "".join(out)
 
-    def _expansion(self) -> str:
+    def _expansion(self, quoted: bool = False) -> str:
         """Read the `$` or backtick at this point and any script inside it."""
         if self.depth >= MAX_DEPTH:
             self.at += 1
@@ -354,7 +395,9 @@ class _Reader:
             assert body is not None
             self.at = body.end()
             script = re.sub(r"\\([$`\\])", r"\1", body.group(1))
-            self.commands += _Reader(script, self.depth, self.job).read()
+            inner = _Reader(script, self.depth, self.job, self.dash)
+            self.commands += inner.read()
+            self.ambiguous |= inner.ambiguous
             return _UNKNOWN
         following = self._next(1)
         if following == "!":
@@ -364,11 +407,19 @@ class _Reader:
             return _UNKNOWN
         if following == "(":
             self.at += 2
+            job = self.job
             self._script(")")
+            self.job = job  # its jobs are not this shell's
             self.at += 1
         elif following == "{":
+            plain = re.compile(r"\$\{(\w+)\}").match(self.text, self.at)
+            if plain:
+                self.at = plain.end()
+                return f"{_UNKNOWN}{plain.group(1)}{_END}"
+            default = quoted and _DEFAULT.match(self.text, self.at) is not None
+            self.ambiguous |= default
             self.at += 2
-            self._expansions("}")
+            self._expansions("}", apostrophes=default and self.dash)
             self.at += 1
         else:
             name = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$-])").match(self.text, self.at)
@@ -376,11 +427,13 @@ class _Reader:
                 self.at += 1
                 return "$"
             self.at = name.end()
+            if name.group()[1:].isidentifier():
+                return f"{_UNKNOWN}{name.group()[1:]}{_END}"
         return _UNKNOWN
 
     def _heredoc_bodies(self) -> None:
         waiting, self.heredocs = self.heredocs, []
-        for command, marker, strip_tabs, literal in waiting:
+        for command, order, marker, strip_tabs, literal in waiting:
             lines: list[str] = []
             while self.at < len(self.text):
                 newline = self.text.find("\n", self.at)
@@ -393,10 +446,20 @@ class _Reader:
                 lines.append(line)
             body = "\n".join(lines)
             if not literal and self.depth < MAX_DEPTH:
-                inner = _Reader(body, self.depth, self.job)
+                inner = _Reader(body, self.depth, self.job, self.dash)
                 body = inner._expansions("")
                 self.commands += inner.commands
-            command.stdin = body
+                self.ambiguous |= inner.ambiguous
+            if command.inputs == order:
+                command.stdin = body
+
+
+def _ansi_character(escape: re.Match[str]) -> str:
+    hexadecimal, unicode, octal, letter = escape.groups()
+    if letter:
+        return _ANSI_LETTERS.get(letter, letter)
+    code = int(octal, 8) if octal else int(hexadecimal or unicode, 16)
+    return chr(code) if code < 0x110000 else ""
 
 
 def _name(word: str) -> str:
@@ -431,6 +494,8 @@ def _shell_script(command: _Command, args: list[str]) -> str | None:
         if word.startswith("--"):
             index += word in {"--rcfile", "--init-file"}
             continue
+        if word[0] == "-" and "n" in word[1:]:
+            return None  # only checks the syntax
         given = given or "c" in word[1:]
         from_input = from_input or "s" in word[1:]
         index += word[-1] in "oO"
@@ -443,15 +508,14 @@ def _shell_script(command: _Command, args: list[str]) -> str | None:
 
 def _signal_hit(name: str, args: list[str], direct: bool, after_job: bool) -> Hit | None:
     """`direct` is False when find or xargs runs the command and adds words to it."""
-    if direct:
-        if not args or args[0] in _LISTINGS[name]:
-            return None
-        if name == "kill" and _harmless_kill(args, after_job):
-            return None
+    if direct and (not args or args[0] in _LISTINGS[name]):
+        return None
+    if name == "kill" and args and _harmless_kill(args, direct, after_job):
+        return None
     return Hit(SIGNAL, f"send a signal with {name}")
 
 
-def _harmless_kill(args: list[str], after_job: bool) -> bool:
+def _harmless_kill(args: list[str], direct: bool, after_job: bool) -> bool:
     signal = ""
     if args[0] in {"-s", "-n"} and len(args) > 1:
         signal, args = args[1], args[2:]
@@ -462,40 +526,54 @@ def _harmless_kill(args: list[str], after_job: bool) -> bool:
     ended = args[:1] == ["--"]
     args = args[ended:]
     if signal == "0":  # without --, a later option can still change the signal
-        return bool(args) and (ended or not any(word.startswith("-") for word in args))
-    return after_job and bool(args) and all(_JOB_TARGET.fullmatch(word) for word in args)
+        return ended or (direct and bool(args) and not any(word.startswith("-") for word in args))
+    return direct and after_job and bool(args) and all(_JOB_TARGET.fullmatch(word) for word in args)
 
 
-def _controller_hit(name: str, args: list[str], variable_words: frozenset[str]) -> Hit | None:
+def _controller_hit(name: str, args: list[str], variables: _Variables) -> Hit | None:
+    """Judge the command with every value the script gives the variables in it."""
+    choices = []
+    for word in args:
+        variable = _VARIABLE.fullmatch(word)
+        values = variables.get(variable.group(1)) if variable else None
+        choices.append([value.split() for value in sorted(values)] if values else [[word]])
+    for reading in islice(product(*choices), MAX_READINGS):
+        verb = _stopping_verb(name, [word for words in reading for word in words])
+        if verb:
+            return Hit(SERVICE, f"run {name} {verb}")
+    return None
+
+
+def _stopping_verb(name: str, args: list[str]) -> str | None:
     verbs = _CONTROLLERS[name]
     options, operands, after = ConsequenceKernel._parse_options(args, verbs.value_letters, verbs.value_options)
     if options & {"-h", "--help", "--version"}:
         return None
     operands += after
+    if len(operands) > 1 and _UNKNOWN in operands[0]:
+        operands = operands[1:]  # perhaps an option such as --user, so the verb is next
     verb, units = "".join(operands[:1]), operands[1:]
-    if _UNKNOWN in verb:
-        # The verb, or an option before it, is in a variable. Refuse when the
-        # script gives a variable a stopping verb, or one follows here.
-        verb = min(verbs.stopping & {*units[:1], *variable_words}, default="")
     stops = verb in verbs.stopping
     if name == "systemctl" and verb in {"disable", "mask"}:
         stops = ConsequenceKernel._git_given(("--now",), options)
     elif name == "systemctl" and verb == "start":
-        stops = not _ENDING_UNITS.isdisjoint(units) or "--job-mode=isolate" in "=".join(args)
-    return Hit(SERVICE, f"run {name} {verb}") if stops else None
+        isolates = re.search(r"--j[a-z-]*=isolate(?:=|$)", "=".join(args))
+        stops = isolates is not None or not _ENDING_UNITS.isdisjoint(units)
+    return verb if stops else None
 
 
-def _variable_words(commands: list[_Command]) -> frozenset[str]:
-    """Words a script assigns to variables or loops over."""
-    found: set[str] = set()
+def _assigned(commands: list[_Command], outer: _Variables) -> _Variables:
+    """Every value a script gives each variable, by assignment or as a loop's list."""
+    found = {name: set(values) for name, values in outer.items()}
     for command in commands:
-        if "for" in command.words[: _command_start(command.words) + 1]:
-            found.update(command.words)
+        loop = command.words[_command_start(command.words) :]
+        if loop[:1] == ["for"] and loop[2:3] == ["in"]:
+            found.setdefault(loop[1], set()).update(loop[3:])
         for word in command.words:
             assigned = _ASSIGNMENT.match(word)
             if assigned:
-                found.update(word[assigned.end() :].split())
-    return frozenset(found)
+                found.setdefault(assigned.group().rstrip("+="), set()).add(word[assigned.end() :])
+    return found
 
 
 def _command_start(words: list[str]) -> int:
@@ -512,7 +590,7 @@ def _command_start(words: list[str]) -> int:
 
 
 def _command_hit(
-    command: _Command, variable_words: frozenset[str], depth: int, direct: bool = True
+    command: _Command, variables: _Variables, depth: int, direct: bool = True
 ) -> Hit | None:
     words = command.words if depth <= MAX_DEPTH else []
     while True:
@@ -525,17 +603,20 @@ def _command_hit(
         if name in _POWER_COMMANDS:
             return None if set(args) & _POWER_COMMANDS[name] else Hit(SERVICE, f"run {name}")
         if name in _CONTROLLERS:
-            return _controller_hit(name, args, variable_words)
+            return _controller_hit(name, args, variables)
         for inner, after_job in _inner_scripts(name, args, command):
-            hit = _inspect(inner, after_job, depth + 1)
+            hit = _inspect(inner, after_job, depth + 1, variables)
             if hit:
                 return hit
         if name == "find":
-            return _find_hit(args, command, variable_words, depth + 1)
+            return _find_hit(args, command, variables, depth + 1)
         wrapper = _WRAPPERS.get(name)
-        if wrapper is None or (name == "command" and args and _LOOKUP.fullmatch(args[0])):
+        if wrapper is None:
             return None
-        words = _after_options(args, wrapper.value_letters, wrapper.value_options)[wrapper.operands :]
+        words = _after_options(args, wrapper.value_letters, wrapper.value_options)
+        if name == "command" and re.search("[vV]", "".join(args[: len(args) - len(words)])):
+            return None  # command -v only looks the name up
+        words = words[wrapper.operands :]
         direct = direct and name != "xargs"
 
 
@@ -556,36 +637,43 @@ def _inner_scripts(name: str, args: list[str], command: _Command) -> Iterator[tu
         for script in (*invocation.local_commands, *invocation.remote_commands):
             yield script, False
     elif name == "env":
-        for index, word in enumerate(args):
+        index = 0
+        while index < len(args) and args[index].startswith("-"):
+            word = args[index]
+            index += 1
             found = re.match(r"(?:-[iv0]*S|--split-string(?:=|$))", word)
             if found:
-                yield " ".join([word[found.end() :], *args[index + 1 :]]), False
+                yield " ".join([word[found.end() :], *args[index:]]), False
                 return
-            if not word.startswith("-"):
-                return
+            index += word in {"-u", "-C", "--unset", "--chdir"}
 
 
-def _find_hit(args: list[str], command: _Command, variable_words: frozenset[str], depth: int) -> Hit | None:
+def _find_hit(args: list[str], command: _Command, variables: _Variables, depth: int) -> Hit | None:
     index = 0
     while index < len(args):
+        word = args[index]
         index += 1
-        if args[index - 1] not in {"-exec", "-execdir", "-ok", "-okdir"}:
+        if word not in {"-exec", "-execdir", "-ok", "-okdir"}:
+            index += FIND_OPTIONS.get(word, False)
             continue
         end = next((at for at in range(index, len(args)) if args[at] in {";", "+"}), len(args))
         inner = _Command(args[index:end], command.after_job)
-        hit = _command_hit(inner, variable_words, depth, direct=False)
+        hit = _command_hit(inner, variables, depth, direct=False)
         if hit:
             return hit
         index = end
     return None
 
 
-def _inspect(script: str, after_job: bool, depth: int) -> Hit | None:
+def _inspect(script: str, after_job: bool, depth: int, outer: _Variables) -> Hit | None:
     if depth > MAX_DEPTH:
         return None
-    commands = _Reader(script, job=after_job).read()
-    variable_words = _variable_words(commands)
-    return next(filter(None, (_command_hit(command, variable_words, depth) for command in commands)), None)
+    reader = _Reader(script, job=after_job)
+    commands = reader.read()
+    if reader.ambiguous:
+        commands += _Reader(script, job=after_job, dash=True).read()
+    variables = _assigned(commands, outer)
+    return next(filter(None, (_command_hit(command, variables, depth) for command in commands)), None)
 
 
 def inspect(payload: dict[str, Any]) -> Hit | None:
@@ -595,4 +683,4 @@ def inspect(payload: dict[str, Any]) -> Hit | None:
     if tool_name not in {"bash", "shell", "exec_command"} or not isinstance(tool_input, dict):
         return None
     command = tool_input.get("command") or tool_input.get("cmd")
-    return _inspect(command, False, 0) if isinstance(command, str) else None
+    return _inspect(command, False, 0, {}) if isinstance(command, str) else None

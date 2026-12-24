@@ -1,4 +1,5 @@
 """Judge command text and hook payloads only. Nothing here sends a signal or runs a service command."""
+import itertools
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +10,18 @@ from adapters import antigravity_v3, claude_code_v3, codex_v3, cursor_v3, devin_
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = "/home/test"
+# Complete commands whose quotes, brackets and comments must not swallow what follows them.
+CONSTRUCTS = (
+    """echo "it's" """, """echo '"'""", 'x=$(echo "a)b")', "x=$(echo ')')", 'echo "${x:-$(echo "}")}"', r"echo `echo \`date\``",
+    "echo $((1+(2*3)))", "((x=(1+2)))", r"echo $'\''", r"echo a\"b", "case a in a) :;; b) :;; esac",
+    'x=$(case a in a) echo ")";; esac)', "f() { :; }", """a=(1 "2)" ')')""", "a=(\n # don't\n x\n)", "[[ a =~ (b|c) ]]",
+    "cat <<'E'\n\"'`$(\nE", "cat <<E\n'\"\nE", "cat <<-E\n\tx'\n\tE", "echo \"$(cat <<E\nit's )\nE\n)\"",
+    'echo "a # b"', "echo a#b", ": # it's", r"echo ${x//\//\'}", r'echo "${x//\"/\\\"}"', "x=${y%%(*}",
+    "for ((i=0;i<2;i++)); do :; done", 'cat <(echo ")")', r'echo "\`"', 'let "x=1<<2"', 'echo "$((1<<2))"', """cat <<<"it's" """,
+    "echo >&2 a", "{ :; } 2>&1", "if :; then :; fi", r"echo \\", """x="a\nb'c" """, """echo ${x:+"}"}""", """echo "${x:-"a'b"}" """,
+    """echo "${x:-it's}" """, """echo "${x#'a'}" """, """echo $"it's" """, "x+=(a b)", "echo [a-z]*(x)", "echo ${#x} $# $$",
+    "((true); :)", "(( n<<2 ))", "(((n<<2)); :)", "cat <<$END\n'\n$END", "cat 3<<'E' <<E\n'\nE\n\"\nE", "echo '1'>/dev/null", r"echo $'\x27'",
+)
 SIGNAL, SERVICE = "process.signal", "service.stop"
 INCIDENT = 'for p in $(pgrep -f "some name"); do pp=$(ps -o ppid= $p); kill $pp $p; done'
 
@@ -63,6 +76,12 @@ class ProcessStopTests(unittest.TestCase):
             command = case["command"]
             for end in range(len(command) + 1):
                 self.recognize(command[:end])
+
+    def test_no_construct_hides_a_later_signal(self):
+        for first, second in itertools.product(CONSTRUCTS, repeat=2):
+            command = f"{first}\n{second}\nkill 1148"
+            hit = self.recognize(command)
+            self.assertEqual((SIGNAL, None), (hit and hit.consequence, self.recognize(f"{first}\n{second}")), command)
 
     def test_refusal_names_the_safe_route_and_repeats_unchanged(self):
         reason = self.reason(INCIDENT)

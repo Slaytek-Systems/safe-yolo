@@ -72,8 +72,8 @@ from the manager that keeps every user service alive. It refuses `kill`,
 
 - `kill -l` and `--help`, which only print.
 - `kill -0`, which sends no signal.
-- `kill $!` and `kill %1` after the same command starts a job with `&`.
-  A number copied into a variable first is refused.
+- `kill $!` and `kill %1` after the same shell starts a job with `&`, until
+  it runs `wait`. A number copied into a variable first is refused.
 
 It refuses these service commands, with or without `--user`:
 
