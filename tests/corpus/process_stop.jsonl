@@ -298,8 +298,8 @@
 {"id": "deny-options-variable", "command": "A=\"--user stop\"; systemctl $A x", "expected": "deny", "consequence": "service.stop"}
 {"id": "allow-scope-beside-stop", "command": "mode=stop; scope=--user; systemctl $scope status fixture.service", "expected": "allow"}
 {"id": "allow-verb-restart", "command": "label=stop; action=restart; systemctl --user \"$action\" fixture.service", "expected": "allow"}
-{"id": "allow-bash-other-descriptor", "command": "bash 3<<'EOF'\nkill \"$pid\"\nEOF", "expected": "allow"}
-{"id": "allow-bash-input-replaced", "command": "bash <<'EOF' </dev/null\nkill \"$pid\"\nEOF", "expected": "allow"}
+{"id": "deny-bash-other-descriptor", "command": "bash 3<<'EOF'\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-input-replaced", "command": "bash <<'EOF' </dev/null\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
 {"id": "allow-bash-syntax-check", "command": "bash -n -c 'kill \"$pid\"'", "expected": "allow"}
 {"id": "allow-zero-xargs", "command": "cat pids.txt | xargs -r -n1 kill -0 --", "expected": "allow"}
 {"id": "allow-test-quoted-close", "command": "[[ $value == \"]]\" && kill == kill ]]", "expected": "allow"}
@@ -307,3 +307,23 @@
 {"id": "allow-job-then-wait", "command": "sleep 9 & kill $!; wait $!", "expected": "allow"}
 {"id": "allow-scope-unknown", "command": "systemctl $SCOPE status x", "expected": "allow"}
 {"id": "allow-job-in-same-subshell", "command": "(sleep 9 & kill $!)", "expected": "allow"}
+{"id": "deny-case-parens-substitution", "command": "pid=\"$(case \"$mode\" in (test) printf '%s' \"$test_pid\";; esac)\"; kill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-second-parens", "command": "x=$(case a in (a) echo 1;;\n (b) echo 2;; esac); kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-subshell", "command": "case a in (a) (date; kill 1148);; esac", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-descriptor-copied", "command": "bash 3<<'EOF' <&3\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-verb-copied", "command": "action=stop; verb=$action; systemctl --user \"$verb\" fixture.service", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-verb-argument", "command": "svc() { systemctl --user \"$1\" x; }; svc stop", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-array-ansi", "command": "labels=($'it\\'s running'); kill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-quoted-backslash", "command": "cat <<\"E\\OF\"\nx\nE\\OF\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-quoted-apostrophe", "command": "cat <<\"E'F\"\nx\nE'F\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-ansi", "command": "cat <<$'E\\x46'\nx\nEF\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-builtin-wait", "command": "sleep 1 & builtin wait \"$!\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-command-wait", "command": "sleep 1 & command wait \"$!\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-cluster-split", "command": "env -vC /tmp -S 'kill -TERM' \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-short-long-option", "command": "env --uns DEBUG -S 'kill -TERM' \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-unread-heredoc", "command": "cat <<EOF\nx\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-unread-service", "command": "echo 'open\nsystemctl --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "allow-case-parens", "command": "x=\"$(case a in (a) echo 1;; (b) echo 2;; esac)\"; echo \"$x\"", "expected": "allow"}
+{"id": "allow-unread-zero", "command": "echo 'open\nkill -0 1148", "expected": "allow"}
+{"id": "allow-unread-status", "command": "echo 'open\nsystemctl --user status x", "expected": "allow"}
+{"id": "allow-unread-prose", "command": "echo \"it's\" don't stop or kill 1148", "expected": "allow"}

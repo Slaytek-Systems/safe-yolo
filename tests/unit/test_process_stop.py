@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from adapters import antigravity_v3, claude_code_v3, codex_v3, cursor_v3, devin_v3, grok_v3, opencode_v3
 
@@ -19,7 +20,8 @@ CONSTRUCTS = (
     'echo "a # b"', "echo a#b", ": # it's", r"echo ${x//\//\'}", r'echo "${x//\"/\\\"}"', "x=${y%%(*}",
     "for ((i=0;i<2;i++)); do :; done", 'cat <(echo ")")', r'echo "\`"', 'let "x=1<<2"', 'echo "$((1<<2))"', """cat <<<"it's" """,
     "echo >&2 a", "{ :; } 2>&1", "if :; then :; fi", r"echo \\", """x="a\nb'c" """, """echo ${x:+"}"}""", """echo "${x:-"a'b"}" """,
-    """echo "${x:-it's}" """, """echo "${x#'a'}" """, """echo $"it's" """, "x+=(a b)", "echo [a-z]*(x)", "echo ${#x} $# $$",
+    """echo "${x#'a'}" """, """echo $"it's" """, "x+=(a b)", "echo [a-z]*(x)", "echo ${#x} $# $$",
+    'x="$(case a in (a) echo 1;; (b) echo 2;; esac)"', r"a=($'it\\'s')", 'cat <<"E\\\\F"\n\'\nE\\F',
     "((true); :)", "(( n<<2 ))", "(((n<<2)); :)", "cat <<$END\n'\n$END", "cat 3<<'E' <<E\n'\nE\n\"\nE", "echo '1'>/dev/null", r"echo $'\x27'",
 )
 SIGNAL, SERVICE = "process.signal", "service.stop"
@@ -82,6 +84,20 @@ class ProcessStopTests(unittest.TestCase):
             command = f"{first}\n{second}\nkill 1148"
             hit = self.recognize(command)
             self.assertEqual((SIGNAL, None), (hit and hit.consequence, self.recognize(f"{first}\n{second}")), command)
+
+    def test_doubt_is_refused(self):
+        # A misread quote or bracket leaves something open. That must never hide a later command.
+        for opening in ("'", '"', "$'", "`", "(", "$(", "$((", "<(", "${x", "a=(", "cat <<X", "case x in (", "case x in a)", ")"):
+            for command, consequence in (("kill $pid", SIGNAL), ("systemctl --user stop x", SERVICE)):
+                with self.subTest(opening=opening, command=command):
+                    hit = self.recognize(f"echo {opening} it\n{command}")
+                    self.assertEqual(consequence, hit and hit.consequence)
+
+    def test_a_fault_in_the_reader_still_refuses_the_incident(self):
+        with mock.patch("engine.process_stop._Reader.read", side_effect=RecursionError):
+            self.assertEqual(("deny", SIGNAL), self.judge(INCIDENT))
+            self.assertEqual(("deny", SERVICE), self.judge("systemctl --user stop x"))
+            self.assertEqual("allow", self.judge("git status")[0])
 
     def test_refusal_names_the_safe_route_and_repeats_unchanged(self):
         reason = self.reason(INCIDENT)

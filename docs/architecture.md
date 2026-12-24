@@ -90,6 +90,8 @@ Status, list, show, log, `start`, and `restart` commands work.
 This rule finds the command in chains, loops, functions, and substitutions. It
 also looks behind `command`, `builtin`, `exec`, `env`, `nohup`, `timeout`,
 `xargs`, `find -exec`, `sh -c`, `eval`, `trap`, `ssh`, and similar wrappers.
+If it can't read a command to its end, it searches the text for these commands
+and refuses what it finds.
 It's a guard rail. A script file, another language, a launcher it doesn't
 list, or a tool such as `fuser -k` can still send a signal.
 
