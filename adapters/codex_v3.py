@@ -24,6 +24,8 @@ SAFE_METHODS = {
     "credentials.access": "use the approved credential broker or value-blind readiness check",
     "enforcement.modify": "publish an immutable reviewed Safe YOLO release through operator maintenance",
     "filesystem.broad_search": "list the root first with `ls <root>`, then search the named subfolder; `find` on a root also passes with -maxdepth 3 or less",
+    "process.signal": "stop your own run with your harness's own stop tool; otherwise leave the process running and report its PID to a person or your coordinator",
+    "service.stop": "leave it running and ask a person or your coordinator to stop it; stop your own run with your harness's own stop tool",
     "interactive.process_write": "use a fresh one-shot command with an explicit working directory",
 }
 

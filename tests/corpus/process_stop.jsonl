@@ -1,0 +1,329 @@
+{"id": "deny-incident", "command": "for p in $(pgrep -f \"some name\"); do pp=$(ps -o ppid= $p); kill $pp $p; done", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-incident-inline", "command": "kill $(ps -o ppid= $p) $p", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-incident-lines", "command": "for p in $(pgrep -f \"some name\")\ndo\n  pp=$(ps -o ppid= \"$p\")\n  kill \"$pp\" \"$p\"\ndone", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pid", "command": "kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-nine", "command": "kill -9 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-named", "command": "kill -TERM \"$PID\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-s-option", "command": "kill -s KILL 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-n-option", "command": "kill -n 9 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-everything", "command": "kill -1", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-everything-nine", "command": "kill -9 -1", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-group", "command": "kill -- -1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-parent", "command": "kill $PPID", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pid-file", "command": "kill \"$(cat server.pid)\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pid-file-redirect", "command": "kill $(<server.pid)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-backticks", "command": "kill `pgrep node`", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pkill", "command": "pkill -f \"bun test\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pkill-parent", "command": "pkill -P 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pkill-zero", "command": "pkill -0 node", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-killall", "command": "killall node", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-stop-signal", "command": "kill -STOP 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bin", "command": "/bin/kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-usr-bin", "command": "/usr/bin/kill -9 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-backslash", "command": "\\kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-quoted-name", "command": "\"kill\" 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-split-name", "command": "k'il'l 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-path-variable", "command": "\"$BIN/kill\" 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-continued", "command": "ki\\\nll 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-assignment", "command": "LC_ALL=C kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-redirect-first", "command": "2>/dev/null kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-command", "command": "command kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-command-p", "command": "command -p kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-builtin", "command": "builtin kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-exec", "command": "exec kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-exec-name", "command": "exec -a name kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env", "command": "env kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-options", "command": "env -i -u HOME A=1 /bin/kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-split", "command": "env -S 'kill -9' 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-nohup", "command": "nohup kill 1148 &", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-setsid", "command": "setsid kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-timeout", "command": "timeout -k 5 10 kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-nice", "command": "nice -n 10 kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-time", "command": "time kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-time-p", "command": "time -p kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-systemd-run", "command": "systemd-run --user --unit x kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-wrappers", "command": "command env nohup kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs", "command": "pgrep -f node | xargs kill", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-options", "command": "pgrep node | xargs -r -n 1 kill -9", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-replace", "command": "pgrep node | xargs -I{} kill {}", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-zero", "command": "pgrep node | xargs kill -0", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-list", "command": "echo 1148 | xargs kill -l", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-shell", "command": "pgrep node | xargs -I{} sh -c 'kill {}'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-job", "command": "sleep 9 & pgrep node | xargs kill $!", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-xargs-pkill", "command": "cat names | xargs -n1 pkill", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-find-exec", "command": "find /run -name \"*.pid\" -exec kill {} \\;", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-find-second", "command": "find . -exec true {} \\; -exec kill 1148 \\;", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-find-shell", "command": "find . -name '*.pid' -exec sh -c 'kill $(cat \"$1\")' _ {} +", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-sh-c", "command": "sh -c 'kill 1148'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-lc", "command": "bash -lc \"kill $pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-options", "command": "/bin/bash --norc -euo pipefail -c 'cd /x && kill 1148'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-sh-nested", "command": "sh -c \"bash -c 'kill 1148'\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-eval", "command": "eval \"kill $pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-eval-words", "command": "eval kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-trap", "command": "trap 'kill $SERVER' EXIT", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-trap-dashes", "command": "trap -- 'kill 0' INT TERM", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-heredoc", "command": "bash <<EOF\nkill 1148\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-s-heredoc", "command": "bash -s -- x <<'EOF'\nkill 1148\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-herestring", "command": "bash <<< 'kill 1148'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-ssh", "command": "ssh devbox 'kill 1148'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-ssh-shell", "command": "ssh devbox \"bash -c 'kill 1148'\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-and", "command": "cd /tmp && kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-or", "command": "true || kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-semicolon", "command": "date; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-background", "command": "sleep 1 & kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pipe", "command": "yes | kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-pipe-both", "command": "make |& kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-newline", "command": "date\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-subshell", "command": "(kill 1148)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-subshells", "command": "((kill 1148); date)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-braces", "command": "{ kill 1148; }", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-not", "command": "! kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-if", "command": "if kill 1148; then date; fi", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-then", "command": "if true; then kill 1148; else date; fi", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-while", "command": "while kill 1148; do sleep 1; done", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-until", "command": "until false; do kill 1148; done", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-while-read", "command": "pgrep node | while read -r p; do kill \"$p\"; done", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-for-arithmetic", "command": "for ((i=1; i<<2; i++)); do kill 1148; done", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-function", "command": "stop() { kill \"$1\"; }; stop 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-function-word", "command": "function stop { kill \"$1\"; }", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case", "command": "case $x in a|b) kill 1148;; esac", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-parens", "command": "case $x in (a) kill 1148;; esac", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-substitution", "command": "echo $(case $x in a) kill 1148;; esac)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution", "command": "echo $(kill 1148)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-quoted", "command": "echo \"done: $(kill 1148)\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-backticks", "command": "echo `kill 1148`", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-nested", "command": "echo \"$(date \"$(kill 1148)\")\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-assigned", "command": "out=$(kill 1148 2>&1)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-process", "command": "cat <(kill 1148)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-default", "command": "echo \"${x:-$(kill 1148)}\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-arithmetic", "command": "echo $((1 + $(kill 1148)))", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-substitution-array", "command": "a=($(kill 1148))", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-test", "command": "[[ $a == b && $c == d ]] && kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-arithmetic", "command": "(( n << 2 )) && kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-comment", "command": "date # don't stop\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-heredoc", "command": "cat <<'EOF'\ndon't\nEOF\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-expands", "command": "cat <<EOF\n$(kill 1148)\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-array", "command": "a=(1 2); kill \"${a[@]}\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-probe", "command": "kill -0 1148 && kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-without-start", "command": "kill $!", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-jobspec-without-start", "command": "kill %1", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-and-other", "command": "sleep 9 & kill $! $p", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-group", "command": "sleep 9 & kill -- -$!", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-in-variable", "command": "sleep 9 & P=$!; kill $P", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-digits", "command": "sleep 9 & kill $!0", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-name", "command": "sleep 9 & kill %sleep", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-zero-then-signal", "command": "kill -0 -s KILL 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-zero-unknown-signal", "command": "kill $SIG 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-zero-variable", "command": "kill -s $SIG 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-own-group", "command": "kill 0", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-zero-group-bare", "command": "kill -0 -1148 -9", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-list-later", "command": "kill 1148 -l", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-help-later", "command": "kill 1148 --help", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-shell-help", "command": "sh -c 'kill 1148' --help", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-user-stop", "command": "systemctl --user stop t3code.service", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-kill", "command": "systemctl --user kill t3code.service", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-exit", "command": "systemctl --user exit", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-isolate", "command": "systemctl --user isolate default.target", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-poweroff", "command": "systemctl --user poweroff", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-reboot", "command": "systemctl --user reboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-halt", "command": "systemctl --user halt", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-kexec", "command": "systemctl --user kexec", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-soft-reboot", "command": "systemctl --user soft-reboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-default", "command": "systemctl --user default", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-rescue", "command": "systemctl --user rescue", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user-emergency", "command": "systemctl --user emergency", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-stop", "command": "systemctl stop nginx", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-kill", "command": "systemctl kill nginx", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-exit", "command": "systemctl exit", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-isolate", "command": "systemctl isolate rescue.target", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-poweroff", "command": "systemctl poweroff", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-reboot", "command": "systemctl reboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-halt", "command": "systemctl halt", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-first", "command": "systemctl --no-block --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-value", "command": "systemctl --user -s KILL kill x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-long-value", "command": "systemctl --signal KILL --user kill x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-attached", "command": "systemctl --user --signal=KILL --kill-whom=main kill x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-machine", "command": "systemctl -M dev@ --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-cluster", "command": "systemctl -qn 5 --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-last", "command": "systemctl stop x --user", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-option-dashes", "command": "systemctl --user -- stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-disable-now", "command": "systemctl --user disable --now x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-mask-now", "command": "systemctl --user --now mask x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-start-exit", "command": "systemctl --user start exit.target", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-start-isolate", "command": "systemctl --user start x.target --job-mode=isolate", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-start-isolate-spaced", "command": "systemctl --user --job-mode isolate start x.target", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-path", "command": "/usr/bin/systemctl --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-env", "command": "env XDG_RUNTIME_DIR=/run/user/1001 systemctl --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-xargs", "command": "echo x | xargs systemctl --user stop", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-shell", "command": "bash -lc 'systemctl --user stop x'", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-find", "command": "find . -exec systemctl --user stop {} \\;", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-loop", "command": "for u in a b; do systemctl --user stop \"$u\"; done", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-substitution", "command": "echo \"$(systemctl --user stop x)\"", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-service-chain", "command": "systemctl --user status x; systemctl --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-verb-loop", "command": "for verb in stop start; do systemctl --user $verb x; done", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-verb-variable", "command": "V=stop; systemctl --user \"$V\" x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-scope-variable", "command": "S=--user; systemctl $S stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-session", "command": "loginctl terminate-session 3", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-user", "command": "loginctl terminate-user dev", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-seat", "command": "loginctl terminate-seat seat0", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-kill-session", "command": "loginctl kill-session 3", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-kill-user", "command": "loginctl --signal=KILL kill-user dev", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-session-option", "command": "loginctl -s KILL kill-session 3", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-bare-reboot", "command": "reboot", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-bare-shutdown", "command": "shutdown -h now", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-bare-poweroff", "command": "/sbin/poweroff", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-bare-halt", "command": "halt -p", "expected": "deny", "consequence": "service.stop"}
+{"id": "allow-list", "command": "kill -l", "expected": "allow"}
+{"id": "allow-list-one", "command": "kill -l 9", "expected": "allow"}
+{"id": "allow-table", "command": "kill -L", "expected": "allow"}
+{"id": "allow-help", "command": "kill --help", "expected": "allow"}
+{"id": "allow-bare", "command": "kill", "expected": "allow"}
+{"id": "allow-zero", "command": "kill -0 1148", "expected": "allow"}
+{"id": "allow-zero-variable", "command": "kill -0 \"$pid\" 2>/dev/null && echo up", "expected": "allow"}
+{"id": "allow-zero-s", "command": "kill -s 0 $pid", "expected": "allow"}
+{"id": "allow-zero-n", "command": "kill -n 0 $pid", "expected": "allow"}
+{"id": "allow-zero-loop", "command": "while kill -0 $pid 2>/dev/null; do sleep 1; done", "expected": "allow"}
+{"id": "allow-zero-shell", "command": "bash -c 'kill -0 \"$1\"' _ 5", "expected": "allow"}
+{"id": "allow-zero-dashes", "command": "kill -0 -- $pid", "expected": "allow"}
+{"id": "allow-zero-group", "command": "kill -0 -- \"-$group\"", "expected": "allow"}
+{"id": "allow-zero-path", "command": "/bin/kill -0 $pid", "expected": "allow"}
+{"id": "allow-job", "command": "sleep 9 & kill $!", "expected": "allow"}
+{"id": "allow-job-quoted", "command": "bun run dev >log 2>&1 &\nsleep 2; curl -s localhost:1; kill \"$!\"", "expected": "allow"}
+{"id": "allow-job-nine", "command": "sleep 9 & kill -9 $!", "expected": "allow"}
+{"id": "allow-job-s", "command": "sleep 9 & kill -s TERM $!", "expected": "allow"}
+{"id": "allow-job-dashes", "command": "sleep 9 & kill -- $!", "expected": "allow"}
+{"id": "allow-jobspec", "command": "sleep 9 & kill %1", "expected": "allow"}
+{"id": "allow-jobspec-current", "command": "sleep 9 & kill -TERM %%", "expected": "allow"}
+{"id": "allow-job-trap", "command": "sleep 9 & trap 'kill $!' EXIT", "expected": "allow"}
+{"id": "allow-job-shell", "command": "sh -c 'sleep 9 & kill $!'", "expected": "allow"}
+{"id": "allow-pkill-help", "command": "pkill --help", "expected": "allow"}
+{"id": "allow-killall-list", "command": "killall -l", "expected": "allow"}
+{"id": "allow-pgrep", "command": "pgrep -af node", "expected": "allow"}
+{"id": "allow-ps", "command": "ps -o pid,ppid,cmd -p 1148", "expected": "allow"}
+{"id": "allow-echo", "command": "echo kill 1148", "expected": "allow"}
+{"id": "allow-echo-quoted", "command": "echo \"kill 1148; systemctl --user stop x\"", "expected": "allow"}
+{"id": "allow-grep", "command": "grep -rn \"kill\" .", "expected": "allow"}
+{"id": "allow-grep-bare", "command": "grep -rn kill engine", "expected": "allow"}
+{"id": "allow-rg", "command": "rg \"systemctl --user stop\" docs", "expected": "allow"}
+{"id": "allow-commit", "command": "git commit -m \"fix: stop calling kill $pid\"", "expected": "allow"}
+{"id": "allow-commit-heredoc", "command": "git commit -m \"$(cat <<'EOF'\nrefuse `kill $pid`; don't\nkill 1148\nEOF\n)\"", "expected": "allow"}
+{"id": "allow-heredoc", "command": "cat > notes.md <<'EOF'\nkill 1148\nsystemctl --user stop x\nEOF", "expected": "allow"}
+{"id": "allow-heredoc-plain", "command": "cat <<EOF\nkill 1148\nEOF", "expected": "allow"}
+{"id": "allow-heredoc-tabs", "command": "cat <<-'EOF'\n\tkill 1148\n\tEOF\ndate", "expected": "allow"}
+{"id": "allow-comment", "command": "date # kill 1148", "expected": "allow"}
+{"id": "allow-man", "command": "man kill", "expected": "allow"}
+{"id": "allow-which", "command": "which kill pkill", "expected": "allow"}
+{"id": "allow-type", "command": "type kill", "expected": "allow"}
+{"id": "allow-command-v", "command": "command -v kill", "expected": "allow"}
+{"id": "allow-file-name", "command": "cat kill.txt", "expected": "allow"}
+{"id": "allow-script", "command": "./kill.sh", "expected": "allow"}
+{"id": "allow-test", "command": "[[ $1 =~ (kill|stop) ]] && echo yes", "expected": "allow"}
+{"id": "allow-case-pattern", "command": "case $1 in kill|stop) echo no;; esac", "expected": "allow"}
+{"id": "allow-array", "command": "a=(kill 1148); echo \"${a[0]}\"", "expected": "allow"}
+{"id": "allow-npm", "command": "npm run kill", "expected": "allow"}
+{"id": "allow-make", "command": "make kill", "expected": "allow"}
+{"id": "allow-variable", "command": "kill=1; echo $kill", "expected": "allow"}
+{"id": "allow-option-value", "command": "timeout -s kill 5 sleep 1", "expected": "allow"}
+{"id": "allow-xargs-echo", "command": "echo 1 | xargs echo kill", "expected": "allow"}
+{"id": "allow-find-name", "command": "find . -name kill -print", "expected": "allow"}
+{"id": "allow-find-exec", "command": "find . -name kill -exec cat {} +", "expected": "allow"}
+{"id": "allow-python", "command": "python3 -c 'print(\"kill 1148\")'", "expected": "allow"}
+{"id": "allow-container", "command": "podman kill web", "expected": "allow"}
+{"id": "allow-tmux", "command": "tmux kill-session -t x", "expected": "allow"}
+{"id": "allow-jq", "command": "jq '.kill' a.json", "expected": "allow"}
+{"id": "allow-trap-reset", "command": "trap - EXIT", "expected": "allow"}
+{"id": "allow-trap-remove", "command": "trap 'echo bye' EXIT", "expected": "allow"}
+{"id": "allow-status", "command": "systemctl --user status t3code", "expected": "allow"}
+{"id": "allow-status-named", "command": "systemctl --user status stop.service", "expected": "allow"}
+{"id": "allow-status-options", "command": "systemctl --user --no-pager -n 50 status t3code", "expected": "allow"}
+{"id": "allow-list-units", "command": "systemctl --user list-units --state=failed", "expected": "allow"}
+{"id": "allow-state-value", "command": "systemctl --user --state exit list-units", "expected": "allow"}
+{"id": "allow-list-timers", "command": "systemctl --user list-timers --all", "expected": "allow"}
+{"id": "allow-show", "command": "systemctl --user show -p MainPID x", "expected": "allow"}
+{"id": "allow-show-value", "command": "systemctl --user show x -P ExecStop", "expected": "allow"}
+{"id": "allow-is-active", "command": "systemctl --user is-active x || exit 1", "expected": "allow"}
+{"id": "allow-cat", "command": "systemctl --user cat x", "expected": "allow"}
+{"id": "allow-start", "command": "systemctl --user start x", "expected": "allow"}
+{"id": "allow-start-default", "command": "systemctl --user start default.target", "expected": "allow"}
+{"id": "allow-enable-now", "command": "systemctl --user enable --now x", "expected": "allow"}
+{"id": "allow-disable", "command": "systemctl --user disable x", "expected": "allow"}
+{"id": "allow-reload", "command": "systemctl --user daemon-reload", "expected": "allow"}
+{"id": "allow-reset-failed", "command": "systemctl --user reset-failed", "expected": "allow"}
+{"id": "allow-no-verb", "command": "systemctl --user", "expected": "allow"}
+{"id": "allow-stop-help", "command": "systemctl stop --help", "expected": "allow"}
+{"id": "allow-restart", "command": "systemctl --user restart x", "expected": "allow"}
+{"id": "allow-try-restart", "command": "systemctl --user try-restart x", "expected": "allow"}
+{"id": "allow-reload-or-restart", "command": "systemctl --user reload-or-restart x", "expected": "allow"}
+{"id": "allow-unit-loop", "command": "for u in a b; do systemctl --user status \"$u\"; done", "expected": "allow"}
+{"id": "allow-verb-loop", "command": "for v in status show; do systemctl --user $v x; done || exit 1", "expected": "allow"}
+{"id": "allow-scope-variable", "command": "S=--user; systemctl $S status x || exit 1", "expected": "allow"}
+{"id": "allow-journal", "command": "journalctl --user -u stop.service -n 50", "expected": "allow"}
+{"id": "allow-system-journal", "command": "journalctl -u x --since today", "expected": "allow"}
+{"id": "allow-loginctl", "command": "loginctl list-sessions", "expected": "allow"}
+{"id": "allow-loginctl-show", "command": "loginctl show-user dev -p Linger", "expected": "allow"}
+{"id": "allow-loginctl-status", "command": "loginctl user-status", "expected": "allow"}
+{"id": "allow-shutdown-help", "command": "shutdown --help", "expected": "allow"}
+{"id": "allow-shutdown-cancel", "command": "shutdown -c", "expected": "allow"}
+{"id": "allow-reboot-word", "command": "last reboot", "expected": "allow"}
+{"id": "allow-ssh-status", "command": "ssh devbox 'systemctl --user status x'", "expected": "allow"}
+{"id": "deny-after-default-apostrophe", "command": "echo \"${x:-it's}\"; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-required-apostrophe", "command": ": \"${1:?can't start}\"\nkill \"$1\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-pattern-quotes", "command": "echo \"${x%'\"'}\"; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-plain-default", "command": "echo ${x:-'}'}; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-array-comment", "command": "a=(\n  # don't\n  x\n)\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-default", "command": "cat <<EOF\n${x:-it's}$(kill 1148)\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-array-length", "command": "a=(x#y \"${#z}\"); kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-after-default-quoted-mark", "command": "echo \"${x:-'\"'}\"; kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-default-in-backticks", "command": "echo `echo \"${x:-it's}\"; kill 1148`", "expected": "deny", "consequence": "process.signal"}
+{"id": "allow-default-apostrophe", "command": "echo \"${x:-don't kill 1148}\"; date", "expected": "allow"}
+{"id": "allow-default-value", "command": "echo \"${SIG:-kill 1148}\"", "expected": "allow"}
+{"id": "deny-quoted-number-redirect", "command": "kill '1148'>/dev/null", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-ansi-newline", "command": "bash -c $'echo ready\\nkill \"$pid\"'", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-ansi-hex", "command": "$'\\x6bill' 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-array-comment-inline", "command": "args=( # don't alter these\n  one two\n)\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-variable-delimiter", "command": "cat <<$END\ntext\n$END\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-arithmetic-after-subshells", "command": "((true); :)\n(( n<<2 ))\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-arithmetic-in-subshells", "command": "(((n<<2)); kill 1148)", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-in-substitution", "command": "echo \"$(true & wait)\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-in-subshell", "command": "(sleep 9 &); kill $!", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-case-fallthrough", "command": "case x in x) : ;& y) : ;; esac; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-waited", "command": "sleep 1 & wait \"$!\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-split-after-value", "command": "env -u DEBUG -S 'kill -TERM' \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-find-value-named-exec", "command": "find . -name '-exec' -exec kill \"$pid\" \\;", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-start-isolate-short", "command": "systemctl --user --job-m=isolate start fixture.target", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-unit-variable", "command": "unit=exit.target; systemctl --user start \"$unit\"", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-now-variable", "command": "NOW=--now; systemctl --user disable $NOW fixture.service", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-verb-in-inner-script", "command": "v=stop; bash -c \"systemctl --user $v x\"", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-scope-unknown", "command": "systemctl $SCOPE stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-options-variable", "command": "A=\"--user stop\"; systemctl $A x", "expected": "deny", "consequence": "service.stop"}
+{"id": "allow-scope-beside-stop", "command": "mode=stop; scope=--user; systemctl $scope status fixture.service", "expected": "allow"}
+{"id": "allow-verb-restart", "command": "label=stop; action=restart; systemctl --user \"$action\" fixture.service", "expected": "allow"}
+{"id": "deny-bash-other-descriptor", "command": "bash 3<<'EOF'\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-input-replaced", "command": "bash <<'EOF' </dev/null\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "allow-bash-syntax-check", "command": "bash -n -c 'kill \"$pid\"'", "expected": "allow"}
+{"id": "allow-zero-xargs", "command": "cat pids.txt | xargs -r -n1 kill -0 --", "expected": "allow"}
+{"id": "allow-test-quoted-close", "command": "[[ $value == \"]]\" && kill == kill ]]", "expected": "allow"}
+{"id": "allow-command-p-v", "command": "command -p -v kill bash", "expected": "allow"}
+{"id": "allow-job-then-wait", "command": "sleep 9 & kill $!; wait $!", "expected": "allow"}
+{"id": "allow-scope-unknown", "command": "systemctl $SCOPE status x", "expected": "allow"}
+{"id": "allow-job-in-same-subshell", "command": "(sleep 9 & kill $!)", "expected": "allow"}
+{"id": "deny-case-parens-substitution", "command": "pid=\"$(case \"$mode\" in (test) printf '%s' \"$test_pid\";; esac)\"; kill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-second-parens", "command": "x=$(case a in (a) echo 1;;\n (b) echo 2;; esac); kill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-case-subshell", "command": "case a in (a) (date; kill 1148);; esac", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-bash-descriptor-copied", "command": "bash 3<<'EOF' <&3\nkill \"$pid\"\nEOF", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-verb-copied", "command": "action=stop; verb=$action; systemctl --user \"$verb\" fixture.service", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-verb-argument", "command": "svc() { systemctl --user \"$1\" x; }; svc stop", "expected": "deny", "consequence": "service.stop"}
+{"id": "deny-array-ansi", "command": "labels=($'it\\'s running'); kill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-quoted-backslash", "command": "cat <<\"E\\OF\"\nx\nE\\OF\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-quoted-apostrophe", "command": "cat <<\"E'F\"\nx\nE'F\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-heredoc-ansi", "command": "cat <<$'E\\x46'\nx\nEF\nkill \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-builtin-wait", "command": "sleep 1 & builtin wait \"$!\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-job-command-wait", "command": "sleep 1 & command wait \"$!\"; kill \"$!\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-cluster-split", "command": "env -vC /tmp -S 'kill -TERM' \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-env-short-long-option", "command": "env --uns DEBUG -S 'kill -TERM' \"$pid\"", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-unread-heredoc", "command": "cat <<EOF\nx\nkill 1148", "expected": "deny", "consequence": "process.signal"}
+{"id": "deny-unread-service", "command": "echo 'open\nsystemctl --user stop x", "expected": "deny", "consequence": "service.stop"}
+{"id": "allow-case-parens", "command": "x=\"$(case a in (a) echo 1;; (b) echo 2;; esac)\"; echo \"$x\"", "expected": "allow"}
+{"id": "allow-unread-zero", "command": "echo 'open\nkill -0 1148", "expected": "allow"}
+{"id": "allow-unread-status", "command": "echo 'open\nsystemctl --user status x", "expected": "allow"}
+{"id": "allow-unread-prose", "command": "echo \"it's\" don't stop or kill 1148", "expected": "allow"}

@@ -8,7 +8,7 @@ from pathlib import Path
 import shlex
 from typing import Any, Literal
 
-from engine import broad_search
+from engine import broad_search, process_stop
 from engine.consequences_v2 import ConsequenceKernel
 
 
@@ -104,6 +104,12 @@ class DenyOnlyKernel(ConsequenceKernel):
             return Decision("allow")
         if recognized.outcome != "allow":
             return Decision("deny", recognized.consequence, recognized.display)
+        try:
+            stop = process_stop.inspect(payload)
+        except Exception:  # a recognizer that cannot read the call has no decision to give
+            stop = None
+        if stop:
+            return Decision("deny", stop.consequence, stop.display)
         try:
             search = broad_search.inspect(payload, self.user_home)
         except Exception:  # a recognizer that cannot read the call has no decision to give
