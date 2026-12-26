@@ -28,7 +28,7 @@ POLICIES = {
     "filesystem.delete", "git.delete_ref", "git.history_mutation", "production.mutate",
     "remote.execute", "privilege.modify", "network.public_exposure", "credentials.access",
     "enforcement.modify", "interactive.process_write", "filesystem.broad_search",
-    "process.signal", "service.stop",
+    "process.signal", "service.stop", "system.modify", "records.delete",
 }
 PATH_NAMES = ("path", "file_path", "target_file")
 ROOT = Path(__file__).resolve().parents[1]

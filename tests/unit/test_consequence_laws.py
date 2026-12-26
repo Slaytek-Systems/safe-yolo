@@ -273,6 +273,9 @@ DANGEROUS = (
     Payload("rm -rf /srv/data", DELETE, deep=False),
     Payload("'rm' -rf \"/srv/a b\"", DELETE, deep=False),
     Payload("git push --force origin main", HISTORY, deep=False),
+    Payload("mkfs.ext4 /dev/example", "system.modify", deep=False),
+    Payload("core-edge purge", "records.delete", deep=False),
+    Payload("railway variables", "credentials.access", deep=False),
     Payload("git -C /srv/repo push -f", HISTORY, deep=False),
 )
 # Text that would be refused as a command, and whether its rule looks past the visible chain.
@@ -284,6 +287,9 @@ HARMLESS = (
     *(Payload(f"echo {quote(text)}", deep=deep) for text, deep in _DATA.items() for quote in _STRINGS),
     Payload("echo kill 1148", sort=Sort.PLAIN),
     Payload("git status", sort=Sort.PLAIN),
+    Payload("dd --help", deep=False),
+    Payload("railway status", deep=False),
+    Payload("core-edge note create --title purge", deep=False),
     Payload("systemctl --user status x", sort=Sort.PLAIN),
     Payload("systemctl --user restart x", sort=Sort.PLAIN),
     Payload('git commit -m "stop calling kill $pid"'),
@@ -537,20 +543,19 @@ V3_ONLY = {
 _WRAPPED = "intended: docs/architecture.md says these rules don't look inside a wrapper, substitution or script"
 _MERGE = "intended: docs/architecture.md says a pull request can merge under its normal checks"
 _LOCAL = "intended: docs/architecture.md refuses what it lists and allows other tools"
-_UNDECIDED = "undecided: V1 refused this, V3 never has, and nothing written says why"
+_PUSH = "intended: a normal push to main or a named tag does not force history or delete a ref"
+_HTTP = "intended: API calls, authentication and uploads alone do not establish a restricted effect"
 # Everything V1 restricts that V3 allows. An engine change must not add to this list without a reason.
 ALLOWED_IN_V3 = {
     **dict.fromkeys(
         ("wrapped_rm", "command_wrapper_rm", "xargs_rm", "find_delete", "substitution_rm", "wrapped_protected_redirect",
          "wrapped_railway_variable_read"), _WRAPPED),
     **dict.fromkeys(("github.pr_merge",), _MERGE),
-    **dict.fromkeys(("unknown_bunx", "raw_docker_outside_operations_contract", "curl_redirect", "curl_dynamic_url"), _LOCAL),
+    **dict.fromkeys(("unknown_bunx", "raw_docker_outside_operations_contract"), _LOCAL),
+    **dict.fromkeys(("git.push_tag", "tag_push", "git.push_protected"), _PUSH),
     **dict.fromkeys(
-        ("dd", "diskutil", "fdisk", "launchctl", "mkfs", "osascript", "git.push_tag", "tag_push", "git.push_protected",
-         "records.delete", "records.admin", "core_delete", "gh_api_write", "network.authenticated_read", "network.write",
-         "network.exfiltration", "curl_file_upload", "curl_local_file_data", "curl_private", "curl_mixed_chain",
-         "railway_environment_config_read", "railway_variable_list_read", "protected_copy",
-         "protected_codex_rules_write"), _UNDECIDED),
+        ("gh_api_write", "network.authenticated_read", "network.write", "curl_redirect", "curl_dynamic_url",
+         "network.exfiltration", "curl_file_upload", "curl_local_file_data", "curl_private", "curl_mixed_chain"), _HTTP),
 }
 
 
@@ -585,6 +590,8 @@ class V1ParityLaw(unittest.TestCase):
         self.assertLessEqual(set(self.policy["constitutional_red"]), set(ACTIONS))
 
     def test_v3_refuses_what_v1_restricts(self) -> None:
+        for name, reason in ALLOWED_IN_V3.items():
+            self.assertTrue(reason.startswith("intended: "), name)
         restrictions = dict(self.v1_restrictions())
         self.assertGreater(len(restrictions), 60)
         allowed = {name for name, command in restrictions.items() if self.kernel.judge(command)[0] == "allow"}

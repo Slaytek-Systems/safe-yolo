@@ -31,6 +31,32 @@ Safe YOLO blocks `gh pr merge --admin` and merges that select a different
 repository through `-R` or `--repo`. Use the repository's release workflow
 for deployments.
 
+An ordinary push to `main` or a single named tag is allowed. The ref name
+alone says nothing about whether the push rewrites history. Force pushes,
+ref deletion and bulk `--tags` pushes remain restricted. GitHub API writes
+and outbound HTTP requests, including authenticated requests, POSTs and
+uploads, are routine development work. The engine does not infer the effect
+of an API call from its method, URL or body. Credential path rules still apply.
+
+## Disk, system and account commands
+
+The engine reserves `dd`, `mkfs` and `mkfs.*`, `fdisk`, `diskutil`,
+`launchctl` and `osascript` for operators. These tools can overwrite disks
+or control the OS. Standalone help and version flags are allowed, as are
+`fdisk -l` or `--list`, `diskutil list` or `info`, and `launchctl list` or
+`print`. The engine does not try to interpret AppleScript.
+
+Use `core-edge archive` to retain a record's history. The engine refuses
+`core-edge delete` and `core-edge purge`. Reads, writes, tasks and notes work.
+
+Railway variable listings and `railway environment config` can print secret
+values, even in JSON. Use `railway status` or a check that reports only
+whether a value exists. Status, logs and link commands remain available.
+
+Global Codex `AGENTS.md` and the `rules` directory require operator
+maintenance. This covers the default `~/.codex` and the Codex adapter's
+configured directory. Reading guidance and editing project guidance work.
+
 ## Shell commands
 
 Safe YOLO checks each visible command in a chain separated by `&&`, `||`,
