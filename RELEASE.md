@@ -1,39 +1,26 @@
-# Safe YOLO 3.0.2
+# Safe YOLO 3.0.3
 
-This release stops an agent from ending processes and services that aren't
-its own.
+Safe YOLO now catches restricted commands it could miss after redirects,
+inside complex shell quoting or behind `time` options. A new grammar fuzzer
+generates shell commands and checks the decisions without running them.
 
-## What was wrong
+## Restored protections
 
-An agent tried to stop its own leftover test run with `kill`. One of the
-numbers it passed belonged to the program that runs all of the user's
-services, so they all went down. Safe YOLO allowed it. It also allowed
-`pkill`, `killall`, `reboot` and `systemctl stop`.
+Tests now compare the current engine with the original deny list. This
+release restores four groups of protections for visible actions.
 
-## What is refused now
+- **Disk and OS control.** Safe YOLO refuses `dd`, `mkfs`, `mkfs.*`, `fdisk`,
+  `diskutil`, `launchctl` and `osascript`. Help and selected read-only
+  commands such as `dd --help` and `fdisk -l` still work.
+- **Core records.** Use `core-edge archive` to preserve history. Safe YOLO
+  refuses `core-edge delete` and `core-edge purge`.
+- **Railway secrets.** Variable listings and `railway environment config`
+  can print secret values. Safe YOLO refuses those reads. You can still
+  check status, read logs and link a project.
+- **Codex guidance.** Changes to global Codex `AGENTS.md` and the `rules`
+  directory require operator maintenance. Project guidance remains editable.
 
-- **Signals:** `kill`, `pkill` and `killall`.
-- **Services:** `systemctl` commands that stop a service or end the session,
-  such as `stop`, `kill`, `isolate`, `exit` and `disable --now`, with or
-  without `--user`. Also `loginctl terminate-*` and `kill-*`.
-- **Power:** `reboot`, `halt`, `poweroff` and `shutdown`.
-
-This includes commands run through `env`, `xargs`, `find -exec`, `sh -c`,
-loops and similar. If Safe YOLO can't read a command to its end, it searches
-the text for signals and service stops, and refuses what it finds.
-
-## What still works
-
-- `kill -l`, `kill -0`, and `kill $!` or `kill %1` for a job the same shell
-  just started.
-- Service status, lists, logs, `start` and `restart`.
-
-An agent that needs to stop its own run should use its harness's stop tool.
-For anything else, it should report the process ID to a person or its
-coordinator.
-
-This is a guard rail against accidents, not a wall. A script file or another
-language can still send a signal. The
+Ordinary Git pushes, GitHub API calls and HTTP requests still work. The
 [architecture guide](https://github.com/Slaytek-Systems/safe-yolo/blob/main/docs/architecture.md)
 lists the limits.
 
