@@ -824,10 +824,10 @@ def _inspect(script: str, after_job: bool, depth: int, outer: _Scope) -> Hit | N
     return None if any(reader.certain for reader in readings) else _plain_hit(script)
 
 
-def visible_commands(script: str) -> Iterator[tuple[list[str], _Subshell | None]]:
+def visible_commands(script: str) -> Iterator[tuple[list[str], list[str], _Subshell | None]]:
     """The commands of a script's visible chain, each with the subshell it runs in.
 
-    Keywords and assignments are dropped and redirects moved to the end. A
+    Keywords and assignments are dropped and redirects returned separately. A
     variable is written `$name` again, and any other expansion `$_`. Text
     that no shell can read to its end has none.
     """
@@ -839,7 +839,7 @@ def visible_commands(script: str) -> Iterator[tuple[list[str], _Subshell | None]
                 words = _after_options(words[1:], wrapper.value_letters, wrapper.value_options)
                 words = words[_command_start(words) :]
             if words and not command.substituted:
-                yield [_written(word) for word in (*words, *command.redirects)], command.subshell
+                yield list(map(_written, words)), list(map(_written, command.redirects)), command.subshell
 
 
 def _written(word: str) -> str:

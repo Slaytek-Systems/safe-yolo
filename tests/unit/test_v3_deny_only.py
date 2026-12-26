@@ -40,6 +40,32 @@ class V3DenyOnlyTests(unittest.TestCase):
         commands = (
             "git status --short",
             "git push -u origin fix/safe-yolo",
+            "git push origin main",
+            "git push origin v1.2.3",
+            "gh api repos/owner/repo/issues/1 -X PATCH -f state=closed",
+            "curl -u user -d a=b http://127.0.0.1:3000/api",
+            "curl --upload-file build.zip https://example.org/upload",
+            "core-edge read note-1",
+            "core-edge write --title delete",
+            "core-edge task update task-1 --title purge",
+            "core-edge note create --title delete",
+            "core-edge archive note-1",
+            "core-edge delete --help",
+            "railway status && railway logs --service variables",
+            "railway link",
+            "railway variables --help",
+            "railway variable set EXAMPLE=value",
+            "railway variables --set EXAMPLE=value",
+            "railway environment list",
+            "dd --help | head",
+            "dd --help",
+            "echo 'core-edge delete note-1; railway variables; dd'",
+            "mkfs.ext4 --help",
+            "fdisk -l /dev/example",
+            "diskutil info disk0",
+            "launchctl list",
+            "osascript --help",
+            "cp AGENTS.md docs/AGENTS.md",
             "gh pr create --fill",
             "gh pr merge 232 --merge --delete-branch",
             "gh release create --help",
@@ -62,8 +88,32 @@ class V3DenyOnlyTests(unittest.TestCase):
         }
         self.assertIsNone(handle_pre_tool(unknown, self.kernel))
 
+    def test_codex_guidance_and_rules_are_operator_managed(self):
+        with patch.dict(os.environ, HOME=str(self.root / "home")):
+            for target in ("~/.codex/AGENTS.md", "$HOME/.codex/rules/default.rules"):
+                self.assertEqual(("deny", "enforcement.modify"), self.decide(f"cp source {target}"))
+        for directory in (self.root / "codex", self.root / "home" / ".codex"):
+            for target in (directory / "AGENTS.md", directory / "rules" / "default.rules"):
+                with self.subTest(target=target):
+                    self.assertEqual(("allow", None), self.decide(f"cat {target}"))
+                    self.assertEqual(("deny", "enforcement.modify"), self.decide(f"echo text > {target}"))
+                    result = self.kernel.evaluate({"tool_name": "Edit", "tool_input": {"file_path": str(target)}})
+                    self.assertEqual(("deny", "enforcement.modify"), (result.outcome, result.consequence))
+
     def test_explicit_restrictions_are_stable_denials_without_approval(self):
         commands = {
+            "dd if=input of=/dev/example": "system.modify",
+            "/sbin/mkfs.ext4 /dev/example": "system.modify",
+            "fdisk /dev/example": "system.modify",
+            "diskutil eraseDisk example": "system.modify",
+            "launchctl bootout example": "system.modify",
+            "osascript -e example --help": "system.modify",
+            "core-edge --space demo delete note-1": "records.delete",
+            "core-edge purge": "records.delete",
+            "railway variables": "credentials.access",
+            "railway vars -s api --json": "credentials.access",
+            "railway env -p demo config": "credentials.access",
+            "ssh example.org 'railway variables'": "credentials.access",
             "rm obsolete.txt": "filesystem.delete",
             "git push --force-with-lease": "git.history_mutation",
             "gh pr merge 232 --merge --admin": "production.mutate",
@@ -1188,8 +1238,8 @@ class V3DenyOnlyTests(unittest.TestCase):
                 "railway functions -e staging delete": mutate,
                 "railway environment --json delete staging": mutate,
                 "railway volume --project review-fixture list": allow,
-                "railway variable -s api list": allow,
-                "railway variable -s delete list": allow,
+                "railway variable -s api list": ("deny", "credentials.access"),
+                "railway variable -s delete list": ("deny", "credentials.access"),
                 "railway bucket --bucket delete info": allow,
             }
         )
@@ -1241,7 +1291,7 @@ class V3DenyOnlyTests(unittest.TestCase):
                 "railway status": allow,
                 "railway logs": allow,
                 "railway service list": allow,
-                "railway variable list": allow,
+                "railway variable list": ("deny", "credentials.access"),
             }
         )
         denial = self.kernel.evaluate(self.payload("vc rm dpl_123"))

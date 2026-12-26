@@ -9,10 +9,19 @@ import shlex
 from typing import Any, Literal
 
 from engine import broad_search, process_stop
-from engine.consequences_v2 import _UNQUOTED, ConsequenceKernel, Decision as V2Decision
+from engine.consequences_v2 import _RAILWAY_GROUP_VALUE_OPTIONS, _UNQUOTED, ConsequenceKernel, Decision as V2Decision
 
 
 Outcome = Literal["allow", "deny"]
+
+_SYSTEM_READS = {
+    "dd": (),
+    "mkfs": (),
+    "fdisk": ("-l", "--list"),
+    "diskutil": ("list", "info", "help"),
+    "launchctl": ("list", "print", "help"),
+    "osascript": (),
+}
 
 
 @dataclass(frozen=True)
@@ -35,6 +44,8 @@ class DenyOnlyKernel(ConsequenceKernel):
                  user_home: str | Path | None = None, **options: Any) -> None:
         super().__init__(**options)
         self.user_home = os.path.normpath(Path(user_home).expanduser() if user_home else Path.home())
+        codex = Path(self.user_home) / ".codex"
+        self.enforcement_paths += tuple(self._path(str(codex / name)) for name in ("AGENTS.md", "rules"))
         self.observation_dir = observation_dir
         self.observation_harness = observation_harness
         self.customization_error = False
@@ -134,14 +145,21 @@ class DenyOnlyKernel(ConsequenceKernel):
             commands = list(process_stop.visible_commands(command))
         except Exception:  # a reader that cannot read the call has no decision to give
             return decision
+        for words, _, _ in commands:
+            restricted = self._restricted_command(words)
+            if restricted:
+                return restricted
         try:
             judged = [words for words, _ in self._commands(self._chain_tokens(command)) if words]
         except ValueError:
             judged = []
-        if [words for words, _ in commands] == [[word.translate(_UNQUOTED) for word in words] for words in judged]:
+        if [words + redirects for words, redirects, _ in commands] == [
+            [word.translate(_UNQUOTED) for word in words] for words in judged
+        ]:
             return decision
         directories: dict[Any, Path] = {}
-        for words, subshell in commands:
+        for words, redirects, subshell in commands:
+            words = words + redirects
             around = subshell
             while around not in directories and around is not None:
                 around = around.outer
@@ -155,6 +173,44 @@ class DenyOnlyKernel(ConsequenceKernel):
             if decision.outcome != "allow":
                 return decision
         return decision
+
+    def _remote_shell(self, command: str, cwd: Path, *, residuals: bool = True) -> V2Decision:
+        decision = super()._remote_shell(command, cwd, residuals=residuals)
+        if decision.outcome == "allow":
+            for words, _, _ in process_stop.visible_commands(command):
+                restricted = self._restricted_command(words)
+                if restricted:
+                    return restricted
+        return decision
+
+    @classmethod
+    def _restricted_command(cls, words: list[str]) -> V2Decision | None:
+        name, args = Path(words[0]).name, words[1:]
+        if name.startswith("mkfs."):
+            name = "mkfs"
+        if name in _SYSTEM_READS:
+            if args in (["--help"], ["--version"], ["-h"]) or (args and args[0] in _SYSTEM_READS[name]):
+                return None
+            return V2Decision("operator_only", "system.modify", f"control disks or the operating system with {name}")
+        if name == "core-edge":
+            options, operands, after = cls._parse_options(args, "", ("--space",))
+            if (operands + after)[:1] in (["delete"], ["purge"]) and not options & {"--help", "-h"}:
+                return V2Decision("operator_only", "records.delete", "delete or purge Core records")
+        if name == "railway":
+            letters, values = _RAILWAY_GROUP_VALUE_OPTIONS
+            options, operands, after = cls._parse_options(args, letters, (*values, "--team", "--workspace"))
+            operands += after
+            if not operands or options & {"--help", "-h"}:
+                return None
+            group = operands[0]
+            verb = operands[1] if len(operands) > 1 else None
+            setting = any(opt.partition("=")[0] in {"--set", "--set-from-stdin"} for opt in options)
+            listing = verb in {"list", "ls", "get"} or (verb is None and not setting)
+            if (group in {"variable", "variables", "var", "vars"} and listing) or (
+                group in {"environment", "env"} and verb == "config"
+            ):
+                return V2Decision("operator_only", "credentials.access", "print Railway configuration or variable values")
+        return None
 
     @staticmethod
     def _direct_help_request(payload: dict[str, Any]) -> bool:
